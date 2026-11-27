@@ -1,0 +1,21 @@
+# Downloaded CLI binaries (exceed GitHub size limits)
+/kubectl
+/minikube-linux-amd64
+/minikube
+
+# Local agent/editor configuration
+.agent/
+.vscode/
+.idea/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

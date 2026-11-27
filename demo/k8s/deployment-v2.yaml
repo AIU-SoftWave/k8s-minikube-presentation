@@ -1,0 +1,68 @@
+# Deployment v2.0 (Emerald/Cyan Rolling Update UI)
+# Applying this manifest (`kubectl apply -f demo/k8s/deployment-v2.yaml`)
+# updates the Deployment's pod template image from k8s-pulse:v1.0 -> k8s-pulse:v2.0.
+# Because maxSurge=1 and maxUnavailable=0, Kubernetes performs a zero-downtime
+# rolling update: each v2.0 Pod must pass its /healthz readinessProbe before an
+# old v1.0 Pod is gracefully terminated.
+# Roll back instantaneously anytime with: `kubectl rollout undo deployment/k8s-pulse`
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-pulse
+  labels:
+    app: k8s-pulse
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: k8s-pulse
+  template:
+    metadata:
+      labels:
+        app: k8s-pulse
+        version: v2.0
+    spec:
+      terminationGracePeriodSeconds: 15
+      containers:
+        - name: k8s-pulse
+          image: k8s-pulse:v2.0
+          # CRITICAL for Minikube local builds: use local image, never pull from Docker Hub.
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: k8s-pulse-config
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "2"]
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "32Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"

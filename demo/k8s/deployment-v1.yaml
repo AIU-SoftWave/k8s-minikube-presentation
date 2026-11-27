@@ -1,0 +1,71 @@
+# Deployment v1.0 (Kubernetes Blue UI)
+# Demonstrates declarative desired state, ConfigMap injection, health probes,
+# resource governance, and zero-downtime RollingUpdate strategy.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-pulse
+  labels:
+    app: k8s-pulse
+spec:
+  replicas: 2
+  # Zero-downtime strategy: bring up 1 new Pod and wait until Ready
+  # before terminating any old Pod (maxUnavailable: 0).
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: k8s-pulse
+  template:
+    metadata:
+      labels:
+        app: k8s-pulse
+        version: v1.0
+    spec:
+      terminationGracePeriodSeconds: 15
+      containers:
+        - name: k8s-pulse
+          image: k8s-pulse:v1.0
+          # CRITICAL for Minikube local builds: tells kubelet to use the
+          # image built inside Minikube's Docker daemon and never pull from Docker Hub.
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: k8s-pulse-config
+          # Brief preStop pause lets kube-proxy remove this Pod from Service
+          # endpoints before Python receives SIGTERM, preventing dropped requests.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "2"]
+          # Readiness probe gates Service traffic until /healthz returns 200 OK
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 2
+          # Liveness probe restarts the container automatically if it hangs
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "32Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"

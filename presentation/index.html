@@ -1,0 +1,3446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kubernetes (Minikube) — Tool Presentation &amp; Discussion</title>
+<style>
+/* =====================================================================
+   LIGHT SWISS MODERNISM 2.0 + BENTO BOX DESIGN SYSTEM
+   60% White/Off-White (#FFFFFF / #F8FAFC)
+   30% Crisp Flat Surfaces (#F8FAFC / #FFFFFF + 1px #E2E8F0)
+   10% Official Kubernetes Blue Accent (#326CE5 / #EFF6FF)
+   Semantic Only: Emerald (#16A34A) Healthy/v2 | Rose (#DC2626) Error/Crash
+   ===================================================================== */
+:root {
+  --bg: #FFFFFF;
+  --surface: #F8FAFC;
+  --card: #FFFFFF;
+  --border: #E2E8F0;
+  --border-strong: #CBD5E1;
+
+  --ink: #0F172A;
+  --ink-secondary: #475569;
+  --ink-muted: #64748B;
+
+  --k8s: #326CE5;
+  --k8s-hover: #2558C7;
+  --k8s-tint: #EFF6FF;
+  --k8s-border: #BFDBFE;
+
+  --ok: #16A34A;
+  --ok-tint: #F0FDF4;
+  --ok-border: #BBF7D0;
+
+  --err: #DC2626;
+  --err-tint: #FEF2F2;
+  --err-border: #FECACA;
+
+  --terminal-bg: #0F172A;
+  --terminal-ink: #F8FAFC;
+  --terminal-muted: #94A3B8;
+
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  --font-sans: 'IBM Plex Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'Cascadia Code', Consolas, monospace;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 200ms;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.mono { font-family: var(--font-mono); }
+
+/* Focus accessibility */
+button:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--k8s);
+  outline-offset: 2px;
+}
+
+/* Top Progress Hairline */
+.progress-bar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: var(--surface);
+  z-index: 60;
+}
+.progress-fill {
+  height: 100%;
+  width: 6.66%;
+  background: var(--k8s);
+  transition: width 240ms var(--ease);
+}
+
+/* =====================================================================
+   DECK & SLIDE CONTAINER (16:9 VIEWPORT DISCIPLINE — ZERO SCROLLBARS)
+   ===================================================================== */
+.deck {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  padding: clamp(22px, 3vh, 36px) clamp(28px, 4vw, 56px) clamp(68px, 8.5vh, 84px);
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(18px);
+  transition: opacity 220ms var(--ease), transform 220ms var(--ease);
+}
+
+.slide.prev-out {
+  transform: translateX(-18px);
+}
+
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0);
+  z-index: 5;
+}
+
+.slide-inner {
+  width: 100%;
+  max-width: 1320px;
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.8vh, 20px);
+  min-height: 0;
+}
+
+/* Subtle Swiss Entrance */
+.slide .reveal {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 220ms var(--ease), transform 220ms var(--ease);
+  transition-delay: calc(var(--d, 0) * 40ms);
+}
+.slide.active .reveal {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* =====================================================================
+   SWISS SLIDE HEADER & HAIRLINE RULE
+   ===================================================================== */
+.slide-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: clamp(10px, 1.3vh, 14px);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.header-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--k8s);
+}
+
+.eyebrow-num {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--k8s-tint);
+  border: 1px solid var(--k8s-border);
+  color: var(--k8s);
+}
+
+.slide-title {
+  font-size: clamp(24px, 2.75vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  color: var(--ink);
+}
+
+.slide-title .accent { color: var(--k8s); }
+
+.slide-subtitle {
+  max-width: 420px;
+  font-size: clamp(12.5px, 1.1vw, 14px);
+  line-height: 1.45;
+  color: var(--ink-secondary);
+  text-align: right;
+}
+
+/* =====================================================================
+   12-COLUMN BENTO GRID & CARD PRIMITIVES
+   ===================================================================== */
+.bento {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: clamp(12px, 1.4vw, 18px);
+  flex: 1;
+  min-height: 0;
+}
+
+.col-12 { grid-column: span 12; }
+.col-8  { grid-column: span 8; }
+.col-7  { grid-column: span 7; }
+.col-6  { grid-column: span 6; }
+.col-5  { grid-column: span 5; }
+.col-4  { grid-column: span 4; }
+.col-3  { grid-column: span 3; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: clamp(14px, 1.6vw, 20px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.card-subtle {
+  background: var(--surface);
+}
+
+.card-accent {
+  border-top: 3px solid var(--k8s);
+}
+
+.card-ink {
+  border-top: 3px solid var(--ink);
+}
+
+.card-tint {
+  background: var(--k8s-tint);
+  border-color: var(--k8s-border);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icon-box {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--k8s);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.icon-box.ink { color: var(--ink); }
+.icon-box.ok { background: var(--ok-tint); border-color: var(--ok-border); color: var(--ok); }
+.icon-box.err { background: var(--err-tint); border-color: var(--err-border); color: var(--err); }
+.icon-box.k8s { background: var(--k8s-tint); border-color: var(--k8s-border); color: var(--k8s); }
+
+.icon-box svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.card-h {
+  font-size: clamp(15px, 1.3vw, 17px);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.card-p {
+  font-size: clamp(12.5px, 1.05vw, 14px);
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+/* Clean Monochrome / Brand Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.badge-k8s {
+  background: var(--k8s-tint);
+  border-color: var(--k8s-border);
+  color: var(--k8s);
+}
+
+.badge-ok {
+  background: var(--ok-tint);
+  border-color: var(--ok-border);
+  color: var(--ok);
+}
+
+.badge-err {
+  background: var(--err-tint);
+  border-color: var(--err-border);
+  color: var(--err);
+}
+
+.code-chip {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink);
+}
+
+/* Crisp Scannable List */
+.clean-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.1vh, 12px);
+}
+
+.clean-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: clamp(12.5px, 1.08vw, 14px);
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.clean-list li strong { color: var(--ink); font-weight: 600; }
+
+.bullet-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--k8s);
+  margin-top: 7px;
+  flex-shrink: 0;
+}
+.bullet-dot.ink { background: var(--ink); }
+.bullet-dot.ok { background: var(--ok); }
+.bullet-dot.err { background: var(--err); }
+
+/* Stack helper */
+.v-stack {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.2vh, 14px);
+  min-height: 0;
+}
+
+/* Terminal / Code Block (High-contrast dark slate) */
+.terminal {
+  background: var(--terminal-bg);
+  color: var(--terminal-ink);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-family: var(--font-mono);
+  font-size: clamp(11px, 0.95vw, 12.5px);
+  line-height: 1.5;
+  overflow-x: auto;
+}
+.terminal .prompt { color: #60A5FA; user-select: none; margin-right: 6px; }
+.terminal .cmt { color: var(--terminal-muted); }
+.terminal .yk { color: #93C5FD; }
+.terminal .yv { color: #E2E8F0; }
+
+/* Diagram Canvas Wrapper */
+.diagram-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: clamp(10px, 1.2vw, 16px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+}
+.diagram-box svg {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+/* =====================================================================
+   SLIDE 1: SWISS EDITORIAL TITLE HERO
+   ===================================================================== */
+.hero-layout {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.hero-main {
+  grid-column: span 8;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding: 8px 12px 8px 0;
+}
+
+.hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--k8s);
+}
+
+.hero-h1 {
+  font-size: clamp(38px, 4.8vw, 62px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.04;
+  color: var(--ink);
+}
+
+.hero-h1 .accent { color: var(--k8s); }
+
+.hero-lead {
+  font-size: clamp(15px, 1.4vw, 18px);
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  max-width: 640px;
+}
+
+.hero-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.hero-visual {
+  grid-column: span 4;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  gap: 16px;
+}
+
+.roster-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.roster-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.roster-num {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--k8s);
+}
+
+.roster-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.roster-topic {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+/* =====================================================================
+   SLIDE 4: INTERACTIVE ARCHITECTURE DIAGRAM
+   ===================================================================== */
+.arch-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.arch-canvas {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arch-canvas svg { width: 100%; height: 100%; }
+
+.arch-node {
+  cursor: pointer;
+  transition: opacity 180ms var(--ease);
+}
+
+.arch-node rect.node-box {
+  transition: fill 180ms var(--ease), stroke 180ms var(--ease), stroke-width 180ms var(--ease);
+}
+
+.arch-node:hover rect.node-box {
+  stroke: var(--k8s);
+  fill: var(--k8s-tint);
+}
+
+.arch-node.focused rect.node-box {
+  stroke: var(--k8s);
+  stroke-width: 2.5;
+  fill: var(--k8s-tint);
+}
+
+.arch-node.dimmed { opacity: 0.3; }
+
+.arch-edge {
+  transition: opacity 180ms var(--ease), stroke 180ms var(--ease), stroke-width 180ms var(--ease);
+}
+.arch-edge.dimmed { opacity: 0.16; }
+.arch-edge.edge-highlight {
+  stroke: var(--k8s) !important;
+  stroke-width: 2.6 !important;
+  opacity: 1 !important;
+}
+
+.arch-inspector {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.arch-inspector-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.arch-desc {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+}
+.arch-desc strong { color: var(--ink); }
+
+.btn-outline {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+  white-space: nowrap;
+}
+.btn-outline:hover {
+  background: var(--k8s-tint);
+  border-color: var(--k8s);
+  color: var(--k8s);
+}
+
+/* =====================================================================
+   SLIDE 11: COMMAND ROADMAP + INTERACTIVE CLUSTER SIMULATOR
+   ===================================================================== */
+.cmd-step {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  box-shadow: var(--shadow-sm);
+}
+
+.cmd-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--k8s-tint);
+  border: 1px solid var(--k8s-border);
+  color: var(--k8s);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cmd-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cmd-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.cmd-code {
+  display: block;
+  background: var(--terminal-bg);
+  color: var(--terminal-ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 5px 9px;
+  border-radius: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Simulator Card */
+.sim-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.sim-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sim-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sim-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 7px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+}
+.sim-btn svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sim-btn:hover:not(:disabled) {
+  background: var(--k8s-tint);
+  border-color: var(--k8s);
+  color: var(--k8s);
+}
+.sim-btn.primary {
+  background: var(--k8s);
+  border-color: var(--k8s);
+  color: #FFFFFF;
+}
+.sim-btn.primary:hover:not(:disabled) {
+  background: var(--k8s-hover);
+  border-color: var(--k8s-hover);
+  color: #FFFFFF;
+}
+.sim-btn.danger {
+  border-color: var(--err-border);
+  background: var(--err-tint);
+  color: var(--err);
+}
+.sim-btn.danger:hover:not(:disabled) {
+  background: #FEE2E2;
+  border-color: var(--err);
+}
+.sim-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sim-svc-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.sim-pods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  flex: 1;
+  align-content: start;
+  min-height: 0;
+}
+
+.sim-pod {
+  background: var(--surface);
+  border: 1px solid var(--k8s-border);
+  border-left: 3px solid var(--k8s);
+  border-radius: var(--radius-sm);
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: opacity 200ms var(--ease), border-color 200ms var(--ease), background 200ms var(--ease);
+}
+
+.sim-pod.v2 {
+  background: var(--ok-tint);
+  border-color: var(--ok-border);
+  border-left-color: var(--ok);
+}
+
+.sim-pod.creating {
+  background: var(--k8s-tint);
+  border-style: dashed;
+  opacity: 0.8;
+}
+
+.sim-pod.terminating {
+  background: var(--err-tint);
+  border-color: var(--err-border);
+  border-left-color: var(--err);
+  opacity: 0.65;
+}
+
+.sim-pod-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sim-pod-name {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sim-ver {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--k8s);
+  color: #FFFFFF;
+}
+.sim-pod.v2 .sim-ver { background: var(--ok); }
+.sim-pod.terminating .sim-ver { background: var(--err); }
+
+.sim-pod-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-secondary);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.sim-pod.creating .status-dot { background: var(--k8s); }
+.sim-pod.terminating .status-dot { background: var(--err); }
+
+.sim-pod-bar {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--border);
+  overflow: hidden;
+}
+.sim-pod-bar span {
+  display: block;
+  height: 100%;
+  background: var(--k8s);
+  transition: width 240ms var(--ease);
+}
+.sim-pod.v2 .sim-pod-bar span { background: var(--ok); }
+.sim-pod.terminating .sim-pod-bar span { background: var(--err); }
+
+.sim-log {
+  background: var(--terminal-bg);
+  color: var(--terminal-ink);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  font-family: var(--font-mono);
+  font-size: 10.8px;
+  line-height: 1.5;
+  min-height: 82px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.sim-log .lt { color: var(--terminal-muted); margin-right: 7px; }
+.sim-log .log-line.ok { color: #86EFAC; }
+.sim-log .log-line.info { color: #93C5FD; }
+.sim-log .log-line.warn { color: #E2E8F0; }
+.sim-log .log-line.err { color: #FCA5A5; }
+
+/* =====================================================================
+   SLIDE 15: CLOSING BANNER
+   ===================================================================== */
+.qa-banner {
+  background: var(--ink);
+  color: #FFFFFF;
+  border-radius: var(--radius-lg);
+  padding: clamp(18px, 2.4vh, 28px) clamp(22px, 2.8vw, 36px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.qa-banner h3 {
+  font-size: clamp(20px, 2.2vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #FFFFFF;
+}
+
+.qa-banner p {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #CBD5E1;
+  max-width: 680px;
+  margin-top: 6px;
+}
+
+/* =====================================================================
+   MINIMAL FLOATING BOTTOM HUD (LIGHT SWISS STYLE)
+   ===================================================================== */
+.hud {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-md);
+}
+
+.hud-counter {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  padding: 0 6px;
+  min-width: 62px;
+  text-align: center;
+}
+
+.hud-member {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--k8s-tint);
+  border: 1px solid var(--k8s-border);
+  color: var(--k8s);
+  white-space: nowrap;
+}
+
+.hud-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+}
+
+.hud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms var(--ease), color 150ms var(--ease), border-color 150ms var(--ease);
+}
+.hud-btn svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hud-btn:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+.hud-btn.active {
+  background: var(--k8s-tint);
+  border-color: var(--k8s-border);
+  color: var(--k8s);
+}
+
+/* =====================================================================
+   PRESENTER TOOLS: NOTES DRAWER, 15-MIN TIMER, OVERVIEW GRID (LIGHT)
+   ===================================================================== */
+.notes-drawer {
+  position: fixed;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%) translateY(14px);
+  width: min(760px, 92vw);
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: 16px 20px;
+  z-index: 55;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms var(--ease), transform 180ms var(--ease);
+}
+.notes-drawer.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+.notes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.notes-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.notes-body ul {
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+.notes-cue {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--k8s-tint);
+  border: 1px solid var(--k8s-border);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--k8s);
+}
+
+.timer-widget {
+  position: fixed;
+  top: 16px;
+  right: 20px;
+  z-index: 55;
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-8px);
+  transition: opacity 180ms var(--ease), transform 180ms var(--ease);
+}
+.timer-widget.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.timer-readout {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 70px;
+}
+.timer-widget.warn { border-color: var(--k8s); background: var(--k8s-tint); }
+.timer-widget.warn .timer-readout { color: var(--k8s); }
+.timer-widget.over { border-color: var(--err); background: var(--err-tint); }
+.timer-widget.over .timer-readout { color: var(--err); }
+
+.overview-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(248, 250, 252, 0.96);
+  display: flex;
+  flex-direction: column;
+  padding: 28px 40px;
+  gap: 18px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms var(--ease);
+}
+.overview-modal.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.overview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  flex: 1;
+  align-content: start;
+  overflow-y: auto;
+}
+.ov-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 150ms var(--ease), background 150ms var(--ease);
+}
+.ov-card:hover {
+  border-color: var(--k8s);
+  background: var(--k8s-tint);
+}
+.ov-card.current {
+  border: 2px solid var(--k8s);
+  background: var(--k8s-tint);
+}
+.ov-top {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--k8s);
+}
+.ov-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+}
+.ov-sub {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+/* =====================================================================
+   ACCESSIBILITY: REDUCED MOTION & PRINT-TO-PDF
+   ===================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .svg-packet { display: none !important; }
+}
+
+@media print {
+  @page { size: landscape; margin: 0; }
+  html, body { height: auto; overflow: visible; background: #FFFFFF; }
+  .progress-bar, .hud, .notes-drawer, .timer-widget, .overview-modal { display: none !important; }
+  .deck { position: static; width: auto; height: auto; overflow: visible; }
+  .slide {
+    position: static;
+    opacity: 1 !important;
+    transform: none !important;
+    pointer-events: auto;
+    width: 100vw;
+    height: 100vh;
+    padding: 28px 40px;
+    page-break-after: always;
+    break-after: page;
+  }
+  .slide .reveal { opacity: 1 !important; transform: none !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="progress-bar" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+
+<main class="deck" id="deck">
+
+  <!-- =================================================================
+       SLIDE 1: TITLE SLIDE (MEMBER 1)
+       ================================================================= -->
+  <section class="slide active" data-slide="1" data-member="1">
+    <div class="slide-inner">
+      <div class="hero-layout">
+        <div class="hero-main reveal" style="--d:0">
+          <div class="hero-kicker">
+            <span class="eyebrow-num">ADV SOFTWARE ENGINEERING</span>
+            <span>TOOL PRESENTATION &amp; DISCUSSION</span>
+          </div>
+          <h1 class="hero-h1">Kubernetes <span class="accent">(Minikube)</span></h1>
+          <p class="hero-lead">
+            Automated container orchestration for modern DevOps pipelines — paired with local single-node cluster parity for rapid, shift-left development and testing.
+          </p>
+          <div class="hero-metrics">
+            <span class="badge badge-k8s">15 Min Presentation</span>
+            <span class="badge">5 Min Q&amp;A Discussion</span>
+            <span class="badge">Live Demo: k8s-pulse</span>
+            <span class="badge">5-Member Team</span>
+          </div>
+        </div>
+
+        <div class="hero-visual reveal" style="--d:1">
+          <!-- Crisp Static Official-Style 7-Spoked Kubernetes Helm Mark -->
+          <svg viewBox="0 0 220 220" width="180" height="180" aria-label="Kubernetes emblem">
+            <polygon points="110,16 184,52 202,132 151,196 69,196 18,132 36,52" fill="#EFF6FF" stroke="#326CE5" stroke-width="5" stroke-linejoin="round"/>
+            <circle cx="110" cy="110" r="46" fill="none" stroke="#326CE5" stroke-width="7"/>
+            <circle cx="110" cy="110" r="14" fill="#326CE5"/>
+            <g stroke="#326CE5" stroke-width="7" stroke-linecap="round">
+              <line x1="110" y1="42" x2="110" y2="96"/>
+              <line x1="163" y1="68" x2="121" y2="101"/>
+              <line x1="176" y1="125" x2="124" y2="113"/>
+              <line x1="140" y1="171" x2="116" y2="123"/>
+              <line x1="80" y1="171" x2="104" y2="123"/>
+              <line x1="44" y1="125" x2="96" y2="113"/>
+              <line x1="57" y1="68" x2="99" y2="101"/>
+            </g>
+            <circle cx="110" cy="110" r="6" fill="#FFFFFF"/>
+          </svg>
+          <div style="text-align:center;">
+            <div class="mono" style="font-size:12px;font-weight:700;color:#326CE5;letter-spacing:0.06em;">CNCF GRADUATED ORCHESTRATOR</div>
+            <div style="font-size:12.5px;color:#475569;margin-top:4px;">Declarative YAML &bull; Self-Healing &bull; Zero-Downtime</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="roster-strip reveal" style="--d:2">
+        <div class="roster-card">
+          <span class="roster-num">MEMBER 01 &bull; 2.5m</span>
+          <span class="roster-name">Team Member 1</span>
+          <span class="roster-topic">Introduction &amp; Purpose</span>
+        </div>
+        <div class="roster-card">
+          <span class="roster-num">MEMBER 02 &bull; 3.0m</span>
+          <span class="roster-name">Team Member 2</span>
+          <span class="roster-topic">Technical Architecture</span>
+        </div>
+        <div class="roster-card">
+          <span class="roster-num">MEMBER 03 &bull; 3.0m</span>
+          <span class="roster-name">Team Member 3</span>
+          <span class="roster-topic">DevOps Pipeline Fit</span>
+        </div>
+        <div class="roster-card">
+          <span class="roster-num">MEMBER 04 &bull; 4.0m</span>
+          <span class="roster-name">Team Member 4</span>
+          <span class="roster-topic">Live Minikube Demo</span>
+        </div>
+        <div class="roster-card">
+          <span class="roster-num">MEMBER 05 &bull; 2.5m</span>
+          <span class="roster-name">Team Member 5</span>
+          <span class="roster-topic">Real-World &amp; Trade-offs</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       SLIDE 2: THE PROBLEM — CONTAINERS AT SCALE (MEMBER 1)
+       ================================================================= -->
+  <section class="slide" data-slide="2" data-member="1">
+    <div class="slide-inner">
+      <div class="slide-header reveal" style="--d:0">
+        <div class="header-meta">
+          <div class="eyebrow"><span class="eyebrow-num">01</span> Introduction &amp; Purpose</div>
+          <h2 class="slide-title">Why Containers Alone Fail <span class="accent">at Scale</span></h2>
+        </div>
+        <p class="slide-subtitle">Docker solves packaging for one service, but managing dozens of containers across servers breaks down manually.</p>
+      </div>
+
+      <div class="bento">
+        <div class="col-5 v-stack reveal" style="--d:1">
+          <div class="card" style="flex:1;justify-content:center;">
+            <div class="card-head">
+              <div class="card-title-row">
+                <div class="icon-box err">
+                  <svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </div>
+                <span class="card-h">5 Operational Pain Points</span>
+              </div>
+              <span class="badge badge-err">Manual Ops</span>
+            </div>
+            <ul class="clean-list" style="margin-top:6px;">
+              <li><span class="bullet-dot err"></span><span><strong>No Auto-Recovery:</strong> When a container or host dies at 3 AM, an engineer must manually SSH in and restart it.</span></li>
+              <li><span class="bullet-dot err"></span><span><strong>Release Downtime:</strong> Stopping an old container before starting a new version drops active user traffic.</span></li>
+              <li><span class="bullet-dot err"></span><span><strong>Traffic Spikes:</strong> Manual provisioning cannot react fast enough during flash sales or exam-day peaks.</span></li>
+              <li><span class="bullet-dot err"></span><span><strong>Fragile Networking:</strong> Tracking ephemeral container IPs and wiring load balancers by hand does not scale.</span></li>
+              <li><span class="bullet-dot err"></span><span><strong>Environment Drift:</strong> Local laptops diverge from staging and production server configurations.</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="col-7 diagram-box reveal" style="--d:2">
+          <svg viewBox="0 0 660 440" aria-label="Manual container failure versus Kubernetes orchestration">
+            <!-- TOP PANEL: MANUAL SINGLE HOST -->
+            <rect x="12" y="12" width="636" height="196" rx="12" fill="#FFFFFF" stroke="#FECACA" stroke-width="1.5"/>
+            <rect x="26" y="24" width="218" height="24" rx="5" fill="#FEF2F2" stroke="#FECACA"/>
+            <text x="135" y="40" text-anchor="middle" fill="#DC2626" font-family="var(--font-mono)" font-size="11" font-weight="700">WITHOUT ORCHESTRATION</text>
+            <text x="630" y="40" text-anchor="end" fill="#64748B" font-family="var(--font-mono)" font-size="11">Single Host • Manual Scripts</text>
+
+            <!-- Client -> Host -->
+            <rect x="30" y="92" width="104" height="60" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+            <text x="82" y="118" text-anchor="middle" fill="#0F172A" font-size="12.5" font-weight="700">Users</text>
+            <text x="82" y="136" text-anchor="middle" fill="#64748B" font-family="var(--font-mono)" font-size="10">HTTP Traffic</text>
+
+            <line x1="134" y1="122" x2="210" y2="122" stroke="#DC2626" stroke-width="2" stroke-dasharray="5 4"/>
+            <rect x="148" y="96" width="52" height="20" rx="4" fill="#FEF2F2" stroke="#FECACA"/>
+            <text x="174" y="110" text-anchor="middle" fill="#DC2626" font-family="var(--font-mono)" font-size="10" font-weight="700">502</text>
+
+            <!-- Single Host Container Box -->
+            <rect x="212" y="64" width="416" height="126" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+            <text x="228" y="84" fill="#475569" font-family="var(--font-mono)" font-size="10.5" font-weight="600">HOST VM (CPU 98% — OVERLOADED)</text>
+
+            <rect x="228" y="98" width="118" height="76" rx="8" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.8"/>
+            <text x="287" y="128" text-anchor="middle" fill="#DC2626" font-family="var(--font-mono)" font-size="11.5" font-weight="700">app-1: CRASH</text>
+            <text x="287" y="150" text-anchor="middle" fill="#991B1B" font-size="10.5">Manual Restart</text>
+
+            <rect x="362" y="98" width="118" height="76" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+            <text x="421" y="128" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="11.5" font-weight="700">app-2: SLOW</text>
+            <text x="421" y="150" text-anchor="middle" fill="#64748B" font-size="10.5">No Auto-Scale</text>
+
+            <rect x="496" y="98" width="118" height="76" rx="8" fill="#FEF2F2" stroke="#FECACA" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="555" y="128" text-anchor="middle" fill="#DC2626" font-family="var(--font-mono)" font-size="11.5" font-weight="700">v2 Deploy</text>
+            <text x="555" y="150" text-anchor="middle" fill="#991B1B" font-size="10.5">Downtime Window</text>
+
+            <!-- BOTTOM PANEL: WITH KUBERNETES -->
+            <rect x="12" y="226" width="636" height="202" rx="12" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.8"/>
+            <rect x="26" y="238" width="218" height="24" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+            <text x="135" y="254" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="11" font-weight="700">WITH KUBERNETES</text>
+            <text x="630" y="254" text-anchor="end" fill="#16A34A" font-family="var(--font-mono)" font-size="11" font-weight="600">Self-Healing • Load-Balanced</text>
+
+            <!-- Client -> K8s Service -> 3 Healthy Pods -->
+            <rect x="30" y="308" width="96" height="60" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+            <text x="78" y="334" text-anchor="middle" fill="#0F172A" font-size="12.5" font-weight="700">Users</text>
+            <text x="78" y="352" text-anchor="middle" fill="#16A34A" font-family="var(--font-mono)" font-size="10" font-weight="700">200 OK</text>
+
+            <line x1="126" y1="338" x2="176" y2="338" stroke="#326CE5" stroke-width="2"/>
+
+            <rect x="178" y="294" width="128" height="88" rx="10" fill="#EFF6FF" stroke="#326CE5" stroke-width="2"/>
+            <text x="242" y="324" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="11.5" font-weight="700">K8s Service</text>
+            <text x="242" y="344" text-anchor="middle" fill="#0F172A" font-size="11">Stable Endpoint</text>
+            <text x="242" y="362" text-anchor="middle" fill="#475569" font-family="var(--font-mono)" font-size="10">Round-Robin LB</text>
+
+            <!-- Routing Lines -->
+            <path d="M306,318 L372,300" stroke="#326CE5" stroke-width="1.8"/>
+            <path d="M306,338 L372,338" stroke="#326CE5" stroke-width="1.8"/>
+            <path d="M306,358 L372,380" stroke="#326CE5" stroke-width="1.8"/>
+
+            <!-- Healthy Pods -->
+            <rect x="374" y="278" width="250" height="40" rx="7" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.5"/>
+            <circle cx="394" cy="298" r="5" fill="#16A34A"/>
+            <text x="410" y="302" fill="#0F172A" font-family="var(--font-mono)" font-size="11.5" font-weight="700">pod-a1</text>
+            <text x="610" y="302" text-anchor="end" fill="#16A34A" font-family="var(--font-mono)" font-size="10.5" font-weight="600">Running • /healthz OK</text>
+
+            <rect x="374" y="326" width="250" height="40" rx="7" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.5"/>
+            <circle cx="394" cy="346" r="5" fill="#16A34A"/>
+            <text x="410" y="350" fill="#0F172A" font-family="var(--font-mono)" font-size="11.5" font-weight="700">pod-b2</text>
+            <text x="610" y="350" text-anchor="end" fill="#16A34A" font-family="var(--font-mono)" font-size="10.5" font-weight="600">Running • Auto-Scaled</text>
+
+            <rect x="374" y="374" width="250" height="40" rx="7" fill="#EFF6FF" stroke="#326CE5" stroke-width="1.5"/>
+            <circle cx="394" cy="394" r="5" fill="#326CE5"/>
+            <text x="410" y="398" fill="#0F172A" font-family="var(--font-mono)" font-size="11.5" font-weight="700">pod-c3 (new)</text>
+            <text x="610" y="398" text-anchor="end" fill="#326CE5" font-family="var(--font-mono)" font-size="10.5" font-weight="600">Auto-Healed in &lt;3s</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       SLIDE 3: INTRODUCING KUBERNETES & MINIKUBE (MEMBER 1)
+       ================================================================= -->
+  <section class="slide" data-slide="3" data-member="1">
+    <div class="slide-inner">
+      <div class="slide-header reveal" style="--d:0">
+        <div class="header-meta">
+          <div class="eyebrow"><span class="eyebrow-num">01</span> Introduction &amp; Purpose</div>
+          <h2 class="slide-title">Introducing <span class="accent">Kubernetes</span> &amp; Minikube</h2>
+        </div>
+        <p class="slide-subtitle">One unified platform for production orchestration and local developer parity.</p>
+      </div>
+
+      <div class="bento" style="grid-template-rows: 1fr auto;">
+        <!-- Kubernetes Card -->
+        <div class="col-6 card card-accent reveal" style="--d:1">
+          <div class="card-head">
+            <div class="card-title-row">
+              <div class="icon-box k8s">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="3" x2="12" y2="9"/><line x1="12" y1="15" x2="12" y2="21"/><line x1="3" y1="12" x2="9" y2="12"/><line x1="15" y1="12" x2="21" y2="12"/></svg>
+              </div>
+              <span class="card-h">Kubernetes (K8s)</span>
+            </div>
+            <span class="badge badge-k8s">Production Orchestrator</span>
+          </div>
+          <p class="card-p">
+            Open-source container orchestration platform (originated at Google, hosted by CNCF) that automates deployment, scaling, networking, and lifecycle management of containerized workloads across clusters.
+          </p>
+          <ul class="clean-list" style="margin-top:4px;">
+            <li><span class="bullet-dot"></span><span><strong>Self-Healing:</strong> Restarts failed containers, replaces dead pods, and reschedules workloads off unhealthy nodes.</span></li>
+            <li><span class="bullet-dot"></span><span><strong>Declarative Desired State:</strong> Engineers specify <em>what</em> should run in YAML; K8s continuously reconciles reality.</span></li>
+            <li><span class="bullet-dot"></span><span><strong>Zero-Downtime Rollouts:</strong> Incrementally shifts traffic to verified versions with instant rollback safety.</span></li>
+          </ul>
+        </div>
+
+        <!-- Minikube Card -->
+        <div class="col-6 card card-ink reveal" style="--d:2">
+          <div class="card-head">
+            <div class="card-title-row">
+              <div class="icon-box ink">
+                <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/></svg>
+              </div>
+              <span class="card-h">Minikube</span>
+            </div>
+            <span class="badge">Local Single-Node Cluster</span>
+          </div>
+          <p class="card-p">
+            Official lightweight tool that runs a full, CNCF-compliant single-node Kubernetes cluster directly on a developer's laptop (Windows, macOS, or Linux) using Docker or a local VM driver.
+          </p>
+          <ul class="clean-list" style="margin-top:4px;">
+            <li><span class="bullet-dot ink"></span><span><strong>Zero Cloud Cost:</strong> Develop, debug, and rehearse Kubernetes workloads completely offline without AWS/GCP bills.</span></li>
+            <li><span class="bullet-dot ink"></span><span><strong>Identical API &amp; CLI:</strong> Uses the exact same <span class="code-chip">kubectl</span> commands and YAML manifests as production clusters.</span></li>
+            <li><span class="bullet-dot ink"></span><span><strong>Built-In Addons:</strong> One-command Dashboard UI, Ingress controller, and Metrics Server for HPA testing.</span></li>
+          </ul>
+        </div>
+
+        <!-- Bottom Synergy Strip -->
+        <div class="col-12 card card-tint reveal" style="--d:3;flex-direction:row;align-items:center;justify-content:space-between;padding:14px 20px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div class="icon-box k8s">
+              <svg viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
+            </div>
+            <div>
+              <div style="font-size:14px;font-weight:700;color:#0F172A;">How They Work Together</div>
+              <div style="font-size:13px;color:#475569;">Build and verify manifests locally on <strong>Minikube</strong> &rarr; promote the exact same YAML through CI/CD into production <strong>Kubernetes</strong>.</div>
+            </div>
+          </div>
+          <span class="badge badge-k8s">Dev Parity &rarr; Production Scale</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       SLIDE 4: KUBERNETES ARCHITECTURE — INTERACTIVE (MEMBER 2)
+       ================================================================= -->
+  <section class="slide" data-slide="4" data-member="2">
+    <div class="slide-inner">
+      <div class="slide-header reveal" style="--d:0">
+        <div class="header-meta">
+          <div class="eyebrow"><span class="eyebrow-num">02</span> Technical Understanding</div>
+          <h2 class="slide-title">Kubernetes <span class="accent">Cluster Architecture</span></h2>
+        </div>
+        <p class="slide-subtitle">Control Plane makes global decisions; Worker Nodes execute containerized workloads. Click any component to inspect.</p>
+      </div>
+
+      <div class="arch-wrap reveal" style="--d:1">
+        <div class="arch-canvas">
+          <svg id="archSvg" viewBox="0 0 1160 415" aria-label="Interactive Kubernetes architecture diagram">
+            <!-- kubectl CLI -->
+            <g class="arch-node" data-comp="kubectl" tabindex="0">
+              <rect class="node-box" x="14" y="156" width="134" height="96" rx="10" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.8"/>
+              <text x="81" y="192" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="13.5" font-weight="700">kubectl</text>
+              <text x="81" y="213" text-anchor="middle" fill="#475569" font-size="11.5">CLI / CI-CD</text>
+              <text x="81" y="232" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="10">HTTPS REST</text>
+            </g>
+
+            <!-- CONTROL PLANE BOUNDARY -->
+            <rect x="194" y="16" width="424" height="384" rx="14" fill="#FFFFFF" stroke="#326CE5" stroke-width="1.8"/>
+            <rect x="210" y="28" width="214" height="24" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+            <text x="317" y="44" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="11" font-weight="700">CONTROL PLANE (THE BRAIN)</text>
+
+            <!-- EDGES: Control Plane -->
+            <line id="e-kubectl-api" class="arch-edge" x1="148" y1="204" x2="220" y2="204" stroke="#94A3B8" stroke-width="2"/>
+            <path id="e-api-etcd" class="arch-edge" d="M366,182 C398,182 406,110 434,110" fill="none" stroke="#94A3B8" stroke-width="1.8"/>
+            <line id="e-api-sched" class="arch-edge" x1="366" y1="208" x2="434" y2="208" stroke="#94A3B8" stroke-width="1.8"/>
+            <path id="e-api-ctrl" class="arch-edge" d="M366,232 C398,232 406,312 434,312" fill="none" stroke="#94A3B8" stroke-width="1.8"/>
+
+            <!-- EDGES: Control Plane -> Worker Nodes -->
+            <path id="e-api-klet1" class="arch-edge" d="M366,170 C470,170 590,94 696,94" fill="none" stroke="#CBD5E1" stroke-width="1.8" stroke-dasharray="5 4"/>
+            <path id="e-api-proxy1" class="arch-edge" d="M366,178 C475,178 590,152 696,152" fill="none" stroke="#CBD5E1" stroke-width="1.8" stroke-dasharray="5 4"/>
+            <path id="e-api-klet2" class="arch-edge" d="M366,240 C475,240 590,278 696,278" fill="none" stroke="#CBD5E1" stroke-width="1.8" stroke-dasharray="5 4"/>
+            <path id="e-api-proxy2" class="arch-edge" d="M366,248 C475,248 590,336 696,336" fill="none" stroke="#CBD5E1" stroke-width="1.8" stroke-dasharray="5 4"/>
+
+            <!-- kube-apiserver -->
+            <g class="arch-node" data-comp="apiserver" tabindex="0">
+              <rect class="node-box" x="220" y="152" width="146" height="112" rx="10" fill="#EFF6FF" stroke="#326CE5" stroke-width="2"/>
+              <text x="293" y="190" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="12.5" font-weight="700">kube-apiserver</text>
+              <text x="293" y="212" text-anchor="middle" fill="#0F172A" font-size="11">Central API Gateway</text>
+              <text x="293" y="232" text-anchor="middle" fill="#475569" font-size="10">Auth &bull; Validate &bull; Route</text>
+            </g>
+
+            <!-- etcd -->
+            <g class="arch-node" data-comp="etcd" tabindex="0">
+              <rect class="node-box" x="434" y="70" width="164" height="80" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.6"/>
+              <text x="516" y="102" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="13" font-weight="700">etcd</text>
+              <text x="516" y="124" text-anchor="middle" fill="#475569" font-size="11">Cluster Key-Value Store</text>
+            </g>
+
+            <!-- kube-scheduler -->
+            <g class="arch-node" data-comp="scheduler" tabindex="0">
+              <rect class="node-box" x="434" y="168" width="164" height="80" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.6"/>
+              <text x="516" y="200" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="12.5" font-weight="700">kube-scheduler</text>
+              <text x="516" y="222" text-anchor="middle" fill="#475569" font-size="11">Assigns Pods to Nodes</text>
+            </g>
+
+            <!-- controller-manager -->
+            <g class="arch-node" data-comp="controller" tabindex="0">
+              <rect class="node-box" x="434" y="268" width="164" height="86" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.6"/>
+              <text x="516" y="300" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="11.5" font-weight="700">controller-manager</text>
+              <text x="516" y="322" text-anchor="middle" fill="#475569" font-size="11">Reconciliation Loops</text>
+              <text x="516" y="339" text-anchor="middle" fill="#64748B" font-size="10">ReplicaSet &bull; Node &bull; Job</text>
+            </g>
+
+            <!-- WORKER NODE 1 -->
+            <rect x="676" y="16" width="468" height="182" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.8"/>
+            <text x="694" y="40" fill="#0F172A" font-family="var(--font-mono)" font-size="11.5" font-weight="700">WORKER NODE 01</text>
+            <text x="1128" y="40" text-anchor="end" fill="#16A34A" font-family="var(--font-mono)" font-size="10.5" font-weight="600">Status: Ready</text>
+
+            <line id="e-klet-rt1" class="arch-edge" x1="824" y1="94" x2="862" y2="94" stroke="#94A3B8" stroke-width="1.8"/>
+            <line id="e-rt-pod1" class="arch-edge" x1="976" y1="94" x2="1008" y2="94" stroke="#94A3B8" stroke-width="1.8"/>
+
+            <g class="arch-node" data-comp="kubelet" tabindex="0">
+              <rect class="node-box" x="696" y="64" width="128" height="58" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+              <text x="760" y="90" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="12" font-weight="700">kubelet</text>
+              <text x="760" y="108" text-anchor="middle" fill="#475569" font-size="10">Node Agent</text>
+            </g>
+            <g class="arch-node" data-comp="proxy" tabindex="0">
+              <rect class="node-box" x="696" y="130" width="128" height="52" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+              <text x="760" y="154" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="12" font-weight="700">kube-proxy</text>
+              <text x="760" y="170" text-anchor="middle" fill="#475569" font-size="10">Service Routing</text>
+            </g>
+            <g class="arch-node" data-comp="runtime" tabindex="0">
+              <rect class="node-box" x="862" y="64" width="114" height="118" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+              <text x="919" y="112" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="11.5" font-weight="700">containerd</text>
+              <text x="919" y="131" text-anchor="middle" fill="#475569" font-size="10">CRI Runtime</text>
+            </g>
+            <g class="arch-node" data-comp="pods" tabindex="0">
+              <rect class="node-box" x="1008" y="64" width="120" height="54" rx="8" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.5"/>
+              <circle cx="1024" cy="91" r="4.5" fill="#16A34A"/>
+              <text x="1036" y="95" fill="#0F172A" font-family="var(--font-mono)" font-size="11" font-weight="700">Pod A (v1)</text>
+              <rect class="node-box" x="1008" y="128" width="120" height="54" rx="8" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.5"/>
+              <circle cx="1024" cy="155" r="4.5" fill="#16A34A"/>
+              <text x="1036" y="159" fill="#0F172A" font-family="var(--font-mono)" font-size="11" font-weight="700">Pod B (v1)</text>
+            </g>
+
+            <!-- WORKER NODE 2 -->
+            <rect x="676" y="216" width="468" height="184" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.8"/>
+            <text x="694" y="240" fill="#0F172A" font-family="var(--font-mono)" font-size="11.5" font-weight="700">WORKER NODE 02</text>
+            <text x="1128" y="240" text-anchor="end" fill="#16A34A" font-family="var(--font-mono)" font-size="10.5" font-weight="600">Status: Ready</text>
+
+            <line id="e-klet-rt2" class="arch-edge" x1="824" y1="292" x2="862" y2="292" stroke="#94A3B8" stroke-width="1.8"/>
+            <line id="e-rt-pod2" class="arch-edge" x1="976" y1="292" x2="1008" y2="292" stroke="#94A3B8" stroke-width="1.8"/>
+
+            <g class="arch-node" data-comp="kubelet" tabindex="0">
+              <rect class="node-box" x="696" y="262" width="128" height="58" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+              <text x="760" y="288" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="12" font-weight="700">kubelet</text>
+              <text x="760" y="306" text-anchor="middle" fill="#475569" font-size="10">Node Agent</text>
+            </g>
+            <g class="arch-node" data-comp="proxy" tabindex="0">
+              <rect class="node-box" x="696" y="328" width="128" height="54" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+              <text x="760" y="352" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="12" font-weight="700">kube-proxy</text>
+              <text x="760" y="368" text-anchor="middle" fill="#475569" font-size="10">iptables / IPVS</text>
+            </g>
+            <g class="arch-node" data-comp="runtime" tabindex="0">
+              <rect class="node-box" x="862" y="262" width="114" height="120" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+              <text x="919" y="312" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="11.5" font-weight="700">containerd</text>
+              <text x="919" y="331" text-anchor="middle" fill="#475569" font-size="10">CRI Runtime</text>
+            </g>
+            <g class="arch-node" data-comp="pods" tabindex="0">
+              <rect class="node-box" x="1008" y="262" width="120" height="54" rx="8" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.5"/>
+              <circle cx="1024" cy="289" r="4.5" fill="#16A34A"/>
+              <text x="1036" y="293" fill="#0F172A" font-family="var(--font-mono)" font-size="11" font-weight="700">Pod C (v1)</text>
+              <rect class="node-box" x="1008" y="326" width="120" height="56" rx="8" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.5"/>
+              <circle cx="1024" cy="354" r="4.5" fill="#16A34A"/>
+              <text x="1036" y="358" fill="#0F172A" font-family="var(--font-mono)" font-size="11" font-weight="700">Pod D (v1)</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="arch-inspector">
+          <div class="arch-inspector-left">
+            <span class="badge badge-k8s" id="archTag">Interactive Diagram</span>
+            <div class="arch-desc" id="archDesc">
+              <strong>Click any component</strong> (<span class="code-chip">kube-apiserver</span>, <span class="code-chip">etcd</span>, <span class="code-chip">kube-scheduler</span>, <span class="code-chip">kubelet</span>) to highlight its connections and inspect its role.
+            </div>
+          </div>
+          <button type="button" class="btn-outline" id="archResetBtn">Reset View</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       SLIDE 5: CORE OBJECTS & DECLARATIVE MODEL (MEMBER 2)
+       ================================================================= -->
+  <section class="slide" data-slide="5" data-member="2">
+    <div class="slide-inner">
+      <div class="slide-header reveal" style="--d:0">
+        <div class="header-meta">
+          <div class="eyebrow"><span class="eyebrow-num">02</span> Technical Understanding</div>
+          <h2 class="slide-title">Core Objects &amp; <span class="accent">Reconciliation Loop</span></h2>
+        </div>
+        <p class="slide-subtitle">You declare desired state in YAML; Kubernetes continuously reconciles actual cluster state to match.</p>
+      </div>
+
+      <div class="bento">
+        <!-- LEFT: Reconciliation Loop + YAML -->
+        <div class="col-6 card reveal" style="--d:1">
+          <div class="card-head">
+            <span class="card-h">Declarative Control Loop</span>
+            <span class="badge badge-k8s">Desired == Actual</span>
+          </div>
+          <div class="diagram-box" style="flex:1;padding:8px;">
+            <svg viewBox="0 0 540 220" aria-label="Kubernetes declarative reconciliation loop">
+              <defs>
+                <marker id="arr-k8s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#326CE5"/>
+                </marker>
+                <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
+                </marker>
+              </defs>
+
+              <!-- 1. Desired State -->
+              <rect x="16" y="24" width="150" height="68" rx="10" fill="#EFF6FF" stroke="#326CE5" stroke-width="1.8"/>
+              <text x="91" y="52" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="11.5" font-weight="700">1. Desired State</text>
+              <text x="91" y="72" text-anchor="middle" fill="#475569" font-size="11">YAML Spec in etcd</text>
+
+              <!-- Arrow 1 -> 2 -->
+              <line x1="166" y1="58" x2="210" y2="58" stroke="#326CE5" stroke-width="2" marker-end="url(#arr-k8s)"/>
+
+              <!-- 2. Observe / Diff -->
+              <rect x="216" y="24" width="136" height="68" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+              <text x="284" y="52" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="11.5" font-weight="700">2. Watch &amp; Diff</text>
+              <text x="284" y="72" text-anchor="middle" fill="#475569" font-size="11">Actual &ne; Desired?</text>
+
+              <!-- Arrow 2 -> 3 -->
+              <line x1="352" y1="58" x2="390" y2="58" stroke="#326CE5" stroke-width="2" marker-end="url(#arr-k8s)"/>
+
+              <!-- 3. Reconcile -->
+              <rect x="396" y="24" width="128" height="68" rx="10" fill="#FFFFFF" stroke="#326CE5" stroke-width="1.8"/>
+              <text x="460" y="52" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="11.5" font-weight="700">3. Reconcile</text>
+              <text x="460" y="72" text-anchor="middle" fill="#475569" font-size="11">Create / Heal Pod</text>
+
+              <!-- Loop back to Actual State -->
+              <path d="M460,92 L460,162 L358,162" fill="none" stroke="#326CE5" stroke-width="2" marker-end="url(#arr-k8s)"/>
+
+              <!-- 4. Actual State -->
+              <rect x="190" y="130" width="162" height="64" rx="10" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.6"/>
+              <text x="271" y="157" text-anchor="middle" fill="#16A34A" font-family="var(--font-mono)" font-size="11.5" font-weight="700">4. Actual State</text>
+              <text x="271" y="177" text-anchor="middle" fill="#475569" font-size="11">Live Pods on Nodes</text>
+
+              <!-- Continuous Feedback -->
+              <path d="M190,162 L91,162 L91,98" fill="none" stroke="#64748B" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arr-slate)"/>
+              <text x="140" y="182" text-anchor="middle" fill="#64748B" font-family="var(--font-mono)" font-size="10">Continuous Loop</text>
+            </svg>
+          </div>
+          <div class="terminal">
+            <span class="yk">kind:</span> <span class="yv">Deployment</span> &nbsp;|&nbsp; <span class="yk">replicas:</span> <span class="yv">2</span> &nbsp;|&nbsp; <span class="yk">image:</span> <span class="yv">k8s-pulse:v1.0</span> &nbsp;<span class="cmt"># Declarative spec</span>
+          </div>
+        </div>
+
+        <!-- RIGHT: Core Objects Hierarchy -->
+        <div class="col-6 card reveal" style="--d:2">
+          <div class="card-head">
+            <span class="card-h">Core Workload &amp; Network Objects</span>
+            <span class="badge">5 Building Blocks</span>
+          </div>
+          <div class="diagram-box" style="flex:1;padding:10px;">
+            <svg viewBox="0 0 540 290" aria-label="Kubernetes core object hierarchy">
+              <!-- Service -->
+              <rect x="18" y="18" width="152" height="68" rx="9" fill="#EFF6FF" stroke="#326CE5" stroke-width="1.8"/>
+              <text x="94" y="46" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="12" font-weight="700">Service</text>
+              <text x="94" y="66" text-anchor="middle" fill="#475569" font-size="10.5">Stable IP &amp; Load Balancer</text>
+
+              <!-- Deployment -->
+              <rect x="210" y="18" width="160" height="68" rx="9" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.8"/>
+              <text x="290" y="46" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="12" font-weight="700">Deployment</text>
+              <text x="290" y="66" text-anchor="middle" fill="#475569" font-size="10.5">Rollouts &amp; Rollbacks</text>
+
+              <!-- ConfigMap / Secret -->
+              <rect x="394" y="18" width="132" height="68" rx="9" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+              <text x="460" y="44" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="11" font-weight="700">ConfigMap</text>
+              <text x="460" y="61" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="11" font-weight="700">&amp; Secret</text>
+              <text x="460" y="76" text-anchor="middle" fill="#64748B" font-size="9.5">Decoupled Config</text>
+
+              <!-- ReplicaSet -->
+              <line x1="290" y1="86" x2="290" y2="122" stroke="#0F172A" stroke-width="1.8"/>
+              <rect x="210" y="122" width="160" height="54" rx="9" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+              <text x="290" y="147" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="12" font-weight="700">ReplicaSet</text>
+              <text x="290" y="165" text-anchor="middle" fill="#475569" font-size="10.5">Maintains N Identical Pods</text>
+
+              <!-- Pods Row -->
+              <path d="M94,86 L94,242 L134,242" fill="none" stroke="#326CE5" stroke-width="1.8"/>
+              <line x1="290" y1="176" x2="290" y2="212" stroke="#64748B" stroke-width="1.6"/>
+              <path d="M290,194 L182,194 L182,212" fill="none" stroke="#64748B" stroke-width="1.6"/>
+              <path d="M290,194 L398,194 L398,212" fill="none" stroke="#64748B" stroke-width="1.6"/>
+              <path d="M460,86 L460,242 L446,242" fill="none" stroke="#64748B" stroke-width="1.6" stroke-dasharray="4 3"/>
+
+              <rect x="136" y="212" width="92" height="60" rx="8" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.6"/>
+              <text x="182" y="239" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="11.5" font-weight="700">Pod 1</text>
+              <text x="182" y="258" text-anchor="middle" fill="#16A34A" font-family="var(--font-mono)" font-size="10">Container</text>
+
+              <rect x="244" y="212" width="92" height="60" rx="8" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.6"/>
+              <text x="290" y="239" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="11.5" font-weight="700">Pod 2</text>
+              <text x="290" y="258" text-anchor="middle" fill="#16A34A" font-family="var(--font-mono)" font-size="10">Container</text>
+
+              <rect x="352" y="212" width="92" height="60" rx="8" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.6"/>
+              <text x="398" y="239" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="11.5" font-weight="700">Pod N</text>
+              <text x="398" y="258" text-anchor="middle" fill="#16A34A" font-family="var(--font-mono)" font-size="10">Container</text>
+            </svg>
+          </div>
+          <p class="card-p" style="font-size:12.5px;">
+            <strong>Key Rule:</strong> Never deploy bare Pods directly — always wrap them in a <span class="code-chip">Deployment</span> so ReplicaSets handle self-healing and zero-downtime updates automatically.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       SLIDE 6: HOW MINIKUBE WORKS LOCALLY (MEMBER 2)
+       ================================================================= -->
+  <section class="slide" data-slide="6" data-member="2">
+    <div class="slide-inner">
+      <div class="slide-header reveal" style="--d:0">
+        <div class="header-meta">
+          <div class="eyebrow"><span class="eyebrow-num">02</span> Technical Understanding</div>
+          <h2 class="slide-title">How <span class="accent">Minikube</span> Works Under the Hood</h2>
+        </div>
+        <p class="slide-subtitle">Merges the Control Plane and Worker Node into a single lightweight container or VM on your laptop.</p>
+      </div>
+
+      <div class="bento">
+        <!-- LEFT: Minikube Single-Node Architecture SVG -->
+        <div class="col-7 diagram-box reveal" style="--d:1">
+          <svg viewBox="0 0 660 410" aria-label="Minikube single-node local architecture">
+            <!-- Laptop Host -->
+            <rect x="14" y="14" width="632" height="382" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.8"/>
+            <text x="32" y="38" fill="#0F172A" font-family="var(--font-mono)" font-size="11.5" font-weight="700">DEVELOPER LAPTOP (WINDOWS / MACOS / LINUX)</text>
+            <text x="630" y="38" text-anchor="end" fill="#64748B" font-family="var(--font-mono)" font-size="10.5">Host OS + kubectl</text>
+
+            <!-- Driver Layer -->
+            <rect x="34" y="54" width="592" height="324" rx="12" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="6 4"/>
+            <text x="52" y="76" fill="#475569" font-family="var(--font-mono)" font-size="10.5" font-weight="700">DRIVER LAYER: DOCKER CONTAINER (DEFAULT) / HYPER-V / VIRTUALBOX / KVM</text>
+
+            <!-- Minikube Single Node -->
+            <rect x="54" y="92" width="552" height="268" rx="12" fill="#FFFFFF" stroke="#326CE5" stroke-width="2"/>
+            <rect x="70" y="106" width="248" height="24" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+            <text x="194" y="122" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="11" font-weight="700">MINIKUBE SINGLE-NODE CLUSTER</text>
+
+            <!-- Merged Control Plane Box -->
+            <rect x="70" y="144" width="248" height="128" rx="10" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.5"/>
+            <text x="86" y="166" fill="#326CE5" font-family="var(--font-mono)" font-size="11" font-weight="700">CONTROL PLANE</text>
+            <rect x="86" y="178" width="102" height="34" rx="6" fill="#FFFFFF" stroke="#BFDBFE"/>
+            <text x="137" y="199" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="10.5" font-weight="600">apiserver</text>
+            <rect x="200" y="178" width="102" height="34" rx="6" fill="#FFFFFF" stroke="#BFDBFE"/>
+            <text x="251" y="199" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="10.5" font-weight="600">etcd</text>
+            <rect x="86" y="222" width="102" height="34" rx="6" fill="#FFFFFF" stroke="#BFDBFE"/>
+            <text x="137" y="243" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="10.5" font-weight="600">scheduler</text>
+            <rect x="200" y="222" width="102" height="34" rx="6" fill="#FFFFFF" stroke="#BFDBFE"/>
+            <text x="251" y="243" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="10.5" font-weight="600">controllers</text>
+
+            <!-- Merged Worker Box -->
+            <rect x="338" y="144" width="250" height="128" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+            <text x="354" y="166" fill="#0F172A" font-family="var(--font-mono)" font-size="11" font-weight="700">WORKER RUNTIME</text>
+            <rect x="354" y="178" width="104" height="34" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+            <text x="406" y="199" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="10.5" font-weight="600">kubelet</text>
+            <rect x="468" y="178" width="104" height="34" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+            <text x="520" y="199" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="10.5" font-weight="600">kube-proxy</text>
+            <rect x="354" y="222" width="218" height="34" rx="6" fill="#F0FDF4" stroke="#BBF7D0"/>
+            <text x="463" y="243" text-anchor="middle" fill="#16A34A" font-family="var(--font-mono)" font-size="10.5" font-weight="700">Docker / containerd &rarr; Demo Pods</text>
+
+            <!-- Built-in Addons Strip -->
+            <rect x="70" y="288" width="518" height="54" rx="9" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+            <text x="86" y="320" fill="#475569" font-family="var(--font-mono)" font-size="10.5" font-weight="700">BUILT-IN ADDONS:</text>
+            <rect x="218" y="301" width="106" height="28" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+            <text x="271" y="319" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="10.5" font-weight="600">dashboard</text>
+            <rect x="336" y="301" width="102" height="28" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+            <text x="387" y="319" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="10.5" font-weight="600">ingress</text>
+            <rect x="450" y="301" width="124" height="28" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+            <text x="512" y="319" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="10.5" font-weight="600">metrics-server</text>
+          </svg>
+        </div>
+
+        <!-- RIGHT: 3 Concise Feature Bento Cards + CLI -->
+        <div class="col-5 v-stack reveal" style="--d:2">
+          <div class="card" style="flex:1;">
+            <div class="card-title-row">
+              <div class="icon-box k8s">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6v6H9z"/></svg>
+              </div>
+              <span class="card-h">Fast Docker Driver Setup</span>
+            </div>
+            <p class="card-p">Runs the entire Kubernetes node inside a single Docker container — boots in seconds with no heavy VM hypervisor overhead.</p>
+          </div>
+          <div class="card" style="flex:1;">
+            <div class="card-title-row">
+              <div class="icon-box">
+                <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+              </div>
+              <span class="card-h">Local Image Daemon Sharing</span>
+            </div>
+            <p class="card-p">Point your terminal at Minikube's Docker daemon so locally built images deploy immediately with <span class="code-chip">imagePullPolicy: Never</span>.</p>
+          </div>
+          <div class="card" style="flex:1;">
+            <div class="card-title-row">
+              <div class="icon-box">
+                <svg viewBox="0 0 24 24"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4"/></svg>
+              </div>
+              <span class="card-h">One-Command Addons</span>
+            </div>
+            <p class="card-p">Enable Web UI Dashboard, NGINX Ingress, or Metrics Server (for HPA) in a single command without manual Helm charts.</p>
+          </div>
+          <div class="terminal">
+            <div><span class="prompt">$</span>minikube start --driver=docker</div>
+            <div><span class="prompt">$</span>minikube addons enable metrics-server</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       SLIDE 7: WHERE K8S & MINIKUBE FIT IN DEVOPS (MEMBER 3)
+       ================================================================= -->
+  <section class="slide" data-slide="7" data-member="3">
+    <div class="slide-inner">
+      <div class="slide-header reveal" style="--d:0">
+        <div class="header-meta">
+          <div class="eyebrow"><span class="eyebrow-num">03</span> DevOps Pipeline Integration</div>
+          <h2 class="slide-title">Where K8s &amp; Minikube Fit in the <span class="accent">DevOps Lifecycle</span></h2>
+        </div>
+        <p class="slide-subtitle">Minikube powers shift-left verification early; Kubernetes anchors automated Deploy &amp; Operate stages.</p>
+      </div>
+
+      <div class="bento" style="grid-template-rows: 1.15fr 0.85fr;">
+        <!-- TOP FULL-WIDTH 8-STAGE LIFECYCLE DIAGRAM -->
+        <div class="col-12 diagram-box reveal" style="--d:1">
+          <svg viewBox="0 0 1160 215" aria-label="8-stage DevOps lifecycle highlighting Minikube and Kubernetes">
+            <!-- Stage Boxes across 8 lifecycle stages -->
+            <!-- Connecting Spine -->
+            <line x1="60" y1="108" x2="1100" y2="108" stroke="#CBD5E1" stroke-width="2.5"/>
+
+            <!-- Highlight Group 1: Minikube (Code, Build, Test) -->
+            <rect x="166" y="16" width="424" height="184" rx="12" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <text x="378" y="38" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="11.5" font-weight="700">MINIKUBE — SHIFT-LEFT LOCAL PARITY</text>
+
+            <!-- Highlight Group 2: Kubernetes (Deploy, Operate) -->
+            <rect x="742" y="16" width="276" height="184" rx="12" fill="#326CE5"/>
+            <text x="880" y="38" text-anchor="middle" fill="#FFFFFF" font-family="var(--font-mono)" font-size="11.5" font-weight="700">KUBERNETES — CORE STAGE</text>
+
+            <!-- 1. Plan -->
+            <rect x="24" y="66" width="124" height="84" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+            <text x="86" y="98" text-anchor="middle" fill="#64748B" font-family="var(--font-mono)" font-size="10" font-weight="700">01</text>
+            <text x="86" y="118" text-anchor="middle" fill="#0F172A" font-size="14" font-weight="700">Plan</text>
+            <text x="86" y="136" text-anchor="middle" fill="#64748B" font-size="10.5">Jira / Issues</text>
+
+            <!-- 2. Code -->
+            <rect x="180" y="66" width="124" height="84" rx="10" fill="#FFFFFF" stroke="#326CE5" stroke-width="1.6"/>
+            <text x="242" y="98" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="10" font-weight="700">02</text>
+            <text x="242" y="118" text-anchor="middle" fill="#0F172A" font-size="14" font-weight="700">Code</text>
+            <text x="242" y="136" text-anchor="middle" fill="#475569" font-size="10.5">Git + YAML Specs</text>
+
+            <!-- 3. Build -->
+            <rect x="316" y="66" width="124" height="84" rx="10" fill="#FFFFFF" stroke="#326CE5" stroke-width="1.6"/>
+            <text x="378" y="98" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="10" font-weight="700">03</text>
+            <text x="378" y="118" text-anchor="middle" fill="#0F172A" font-size="14" font-weight="700">Build</text>
+            <text x="378" y="136" text-anchor="middle" fill="#475569" font-size="10.5">Docker Images</text>
+
+            <!-- 4. Test -->
+            <rect x="452" y="66" width="124" height="84" rx="10" fill="#FFFFFF" stroke="#326CE5" stroke-width="1.6"/>
+            <text x="514" y="98" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="10" font-weight="700">04</text>
+            <text x="514" y="118" text-anchor="middle" fill="#0F172A" font-size="14" font-weight="700">Test</text>
+            <text x="514" y="136" text-anchor="middle" fill="#475569" font-size="10.5">Local K8s Probes</text>
+
+            <!-- 5. Release -->
+            <rect x="604" y="66" width="124" height="84" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+            <text x="666" y="98" text-anchor="middle" fill="#64748B" font-family="var(--font-mono)" font-size="10" font-weight="700">05</text>
+            <text x="666" y="118" text-anchor="middle" fill="#0F172A" font-size="14" font-weight="700">Release</text>
+            <text x="666" y="136" text-anchor="middle" fill="#64748B" font-size="10.5">Registry + Helm</text>
+
+            <!-- 6. Deploy -->
+            <rect x="756" y="66" width="120" height="84" rx="10" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.5"/>
+            <text x="816" y="98" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="10" font-weight="700">06</text>
+            <text x="816" y="118" text-anchor="middle" fill="#0F172A" font-size="14" font-weight="700">Deploy</text>
+            <text x="816" y="136" text-anchor="middle" fill="#326CE5" font-size="10.5" font-weight="600">Rolling Updates</text>
+
+            <!-- 7. Operate -->
+            <rect x="886" y="66" width="120" height="84" rx="10" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.5"/>
+            <text x="946" y="98" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="10" font-weight="700">07</text>
+            <text x="946" y="118" text-anchor="middle" fill="#0F172A" font-size="14" font-weight="700">Operate</text>
+            <text x="946" y="136" text-anchor="middle" fill="#326CE5" font-size="10.5" font-weight="600">Scale &amp; Self-Heal</text>
+
+            <!-- 8. Monitor -->
+            <rect x="1032" y="66" width="108" height="84" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+            <text x="1086" y="98" text-anchor="middle" fill="#64748B" font-family="var(--font-mono)" font-size="10" font-weight="700">08</text>
+            <text x="1086" y="118" text-anchor="middle" fill="#0F172A" font-size="14" font-weight="700">Monitor</text>
+            <text x="1086" y="136" text-anchor="middle" fill="#64748B" font-size="10.5">Prom / Grafana</text>
+
+            <!-- Bottom captions -->
+            <text x="378" y="182" text-anchor="middle" fill="#475569" font-size="11">Catches broken manifests &amp; probes before git push</text>
+            <text x="880" y="182" text-anchor="middle" fill="#EFF6FF" font-size="11">Enforces desired state across Staging &amp; Prod</text>
+          </svg>
+        </div>
+
+        <!-- BOTTOM TWO BENTO CARDS -->
+        <div class="col-6 card reveal" style="--d:2">
+          <div class="card-head">
+            <span class="card-h">Left Loop: Shift-Left with Minikube</span>
+            <span class="badge">Stages 02–04</span>
+          </div>
+          <ul class="clean-list">
+            <li><span class="bullet-dot ink"></span><span><strong>Early Manifest Validation:</strong> Catch YAML syntax, port mismatches, and failing <span class="code-chip">/healthz</span> probes locally before CI runs.</span></li>
+            <li><span class="bullet-dot ink"></span><span><strong>Fast Inner Dev Loop:</strong> Rebuild containers in seconds without waiting for remote CI queues or cloud clusters.</span></li>
+          </ul>
+        </div>
+
+        <div class="col-6 card card-accent reveal" style="--d:3">
+          <div class="card-head">
+            <span class="card-h">Right Loop: Production Orchestration</span>
+            <span class="badge badge-k8s">Stages 06–07</span>
+          </div>
+          <ul class="clean-list">
+            <li><span class="bullet-dot"></span><span><strong>Automated Continuous Delivery:</strong> Receives versioned container images and executes zero-downtime rolling updates.</span></li>
+            <li><span class="bullet-dot"></span><span><strong>Autonomous Day-2 Operations:</strong> Handles horizontal autoscaling (HPA), pod self-healing, and Service load balancing 24/7.</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       SLIDE 8: END-TO-END CI/CD TOOL INTERACTIONS — HERO (MEMBER 3)
+       ================================================================= -->
+  <section class="slide" data-slide="8" data-member="3">
+    <div class="slide-inner">
+      <div class="slide-header reveal" style="--d:0">
+        <div class="header-meta">
+          <div class="eyebrow"><span class="eyebrow-num">03</span> DevOps Pipeline Integration</div>
+          <h2 class="slide-title">End-to-End <span class="accent">CI/CD Tool Interactions</span></h2>
+        </div>
+        <p class="slide-subtitle">How Git, CI runners, registries, GitOps controllers, Kubernetes, and observability exchange artifacts.</p>
+      </div>
+
+      <div class="bento" style="grid-template-rows: 1.45fr auto;">
+        <!-- HERO ANIMATED PIPELINE DIAGRAM -->
+        <div class="col-12 diagram-box reveal" style="--d:1">
+          <svg viewBox="0 0 1160 305" aria-label="End-to-end CI/CD DevOps pipeline with Kubernetes and Minikube">
+            <defs>
+              <marker id="arr-pipe" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#326CE5"/>
+              </marker>
+            </defs>
+
+            <!-- Main Pipeline Paths (for clean packet motion) -->
+            <path id="p-12" d="M168,108 L224,108" fill="none" stroke="#94A3B8" stroke-width="2" marker-end="url(#arr-pipe)"/>
+            <path id="p-23" d="M398,108 L454,108" fill="none" stroke="#94A3B8" stroke-width="2" marker-end="url(#arr-pipe)"/>
+            <path id="p-34" d="M628,108 L684,108" fill="none" stroke="#326CE5" stroke-width="2.4" marker-end="url(#arr-pipe)"/>
+            <path id="p-45" d="M936,108 L992,108" fill="none" stroke="#94A3B8" stroke-width="2" marker-end="url(#arr-pipe)"/>
+
+            <!-- Shift-Left Minikube Loop Path -->
+            <path id="p-mini" d="M94,168 L94,254 L276,254" fill="none" stroke="#326CE5" stroke-width="1.8" stroke-dasharray="5 4"/>
+            <path id="p-mini2" d="M566,254 L810,254 L810,180" fill="none" stroke="#326CE5" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arr-pipe)"/>
+
+            <!-- Calm Animated Packets (Purposeful flow only, disabled on reduced-motion) -->
+            <circle class="svg-packet" r="4" fill="#326CE5"><animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#p-12"/></animateMotion></circle>
+            <circle class="svg-packet" r="4" fill="#326CE5"><animateMotion dur="1.8s" begin="0.45s" repeatCount="indefinite"><mpath href="#p-23"/></animateMotion></circle>
+            <circle class="svg-packet" r="4.5" fill="#326CE5"><animateMotion dur="1.8s" begin="0.9s" repeatCount="indefinite"><mpath href="#p-34"/></animateMotion></circle>
+            <circle class="svg-packet" r="4" fill="#326CE5"><animateMotion dur="1.8s" begin="1.35s" repeatCount="indefinite"><mpath href="#p-45"/></animateMotion></circle>
+            <circle class="svg-packet" r="3.5" fill="#326CE5"><animateMotion dur="3.4s" repeatCount="indefinite"><mpath href="#p-mini2"/></animateMotion></circle>
+
+            <!-- STAGE 1: CODE -->
+            <rect x="20" y="48" width="148" height="120" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+            <text x="94" y="72" text-anchor="middle" fill="#64748B" font-family="var(--font-mono)" font-size="10" font-weight="700">1. CODE</text>
+            <text x="94" y="98" text-anchor="middle" fill="#0F172A" font-size="14" font-weight="700">Git / GitHub</text>
+            <text x="94" y="120" text-anchor="middle" fill="#475569" font-size="11">App Source +</text>
+            <text x="94" y="138" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="10.5" font-weight="600">k8s/*.yaml</text>
+
+            <!-- STAGE 2: CI -->
+            <rect x="230" y="48" width="168" height="120" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+            <text x="314" y="72" text-anchor="middle" fill="#64748B" font-family="var(--font-mono)" font-size="10" font-weight="700">2. BUILD &amp; TEST</text>
+            <text x="314" y="96" text-anchor="middle" fill="#0F172A" font-size="13.5" font-weight="700">GitHub Actions</text>
+            <text x="314" y="114" text-anchor="middle" fill="#475569" font-size="11">/ Jenkins + Docker</text>
+            <rect x="256" y="130" width="116" height="22" rx="4" fill="#F8FAFC" stroke="#E2E8F0"/>
+            <text x="314" y="145" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="10">docker build</text>
+
+            <!-- STAGE 3: REGISTRY -->
+            <rect x="460" y="48" width="168" height="120" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+            <text x="544" y="72" text-anchor="middle" fill="#64748B" font-family="var(--font-mono)" font-size="10" font-weight="700">3. REGISTRY</text>
+            <text x="544" y="96" text-anchor="middle" fill="#0F172A" font-size="13.5" font-weight="700">Docker Hub</text>
+            <text x="544" y="114" text-anchor="middle" fill="#475569" font-size="11">/ GHCR / AWS ECR</text>
+            <rect x="484" y="130" width="120" height="22" rx="4" fill="#F8FAFC" stroke="#E2E8F0"/>
+            <text x="544" y="145" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="10" font-weight="600">k8s-pulse:v2.0</text>
+
+            <!-- STAGE 4: HERO KUBERNETES DEPLOY & OPERATE -->
+            <rect x="690" y="34" width="246" height="146" rx="12" fill="#EFF6FF" stroke="#326CE5" stroke-width="2.4"/>
+            <rect x="738" y="22" width="150" height="22" rx="11" fill="#326CE5"/>
+            <text x="813" y="37" text-anchor="middle" fill="#FFFFFF" font-family="var(--font-mono)" font-size="10" font-weight="700">4. DEPLOY &amp; OPERATE</text>
+            <text x="813" y="72" text-anchor="middle" fill="#0F172A" font-size="16" font-weight="800">Kubernetes Cluster</text>
+            <text x="813" y="94" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="11" font-weight="600">via Helm / ArgoCD (GitOps)</text>
+            <rect x="712" y="110" width="96" height="26" rx="5" fill="#FFFFFF" stroke="#BFDBFE"/>
+            <text x="760" y="127" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="10">RollingUpdate</text>
+            <rect x="818" y="110" width="96" height="26" rx="5" fill="#FFFFFF" stroke="#BFDBFE"/>
+            <text x="866" y="127" text-anchor="middle" fill="#16A34A" font-family="var(--font-mono)" font-size="10" font-weight="700">Self-Healing</text>
+            <text x="813" y="160" text-anchor="middle" fill="#475569" font-size="10.5">Pulls immutable image &amp; reconciles Pods</text>
+
+            <!-- STAGE 5: MONITOR -->
+            <rect x="998" y="48" width="144" height="120" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+            <text x="1070" y="72" text-anchor="middle" fill="#64748B" font-family="var(--font-mono)" font-size="10" font-weight="700">5. MONITOR</text>
+            <text x="1070" y="96" text-anchor="middle" fill="#0F172A" font-size="13.5" font-weight="700">Prometheus</text>
+            <text x="1070" y="114" text-anchor="middle" fill="#475569" font-size="11">&amp; Grafana / ELK</text>
+            <text x="1070" y="144" text-anchor="middle" fill="#16A34A" font-family="var(--font-mono)" font-size="10" font-weight="600">Metrics &rarr; HPA</text>
+
+            <!-- BOTTOM SHIFT-LEFT MINIKUBE BOX -->
+            <rect x="276" y="216" width="290" height="72" rx="10" fill="#FFFFFF" stroke="#326CE5" stroke-width="1.8"/>
+            <text x="421" y="242" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="11.5" font-weight="700">LOCAL DEV: MINIKUBE (SHIFT-LEFT)</text>
+            <text x="421" y="264" text-anchor="middle" fill="#475569" font-size="11">Test exact YAML, Services &amp; Probes locally</text>
+            <text x="690" y="244" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="10" font-weight="600">Same Manifests Promoted</text>
+          </svg>
+        </div>
+
+        <!-- 3 CRISP HANDOFF CALLOUTS -->
+        <div class="col-4 card card-subtle reveal" style="--d:2;padding:12px 16px;">
+          <div class="mono" style="font-size:11px;font-weight:700;color:#326CE5;">CI &rarr; REGISTRY HANDOFF</div>
+          <p class="card-p" style="font-size:12.5px;">CI builds, tests, and tags immutable OCI images (e.g., <span class="code-chip">:v2.0</span>) — never building inside production nodes.</p>
+        </div>
+        <div class="col-4 card card-subtle reveal" style="--d:3;padding:12px 16px;">
+          <div class="mono" style="font-size:11px;font-weight:700;color:#326CE5;">GITOPS PULL (ARGOCD / HELM)</div>
+          <p class="card-p" style="font-size:12.5px;">ArgoCD watches Git manifests and syncs Kubernetes clusters automatically, eliminating manual <span class="code-chip">kubectl</span> drift.</p>
+        </div>
+        <div class="col-4 card card-subtle reveal" style="--d:4;padding:12px 16px;">
+          <div class="mono" style="font-size:11px;font-weight:700;color:#326CE5;">OBSERVABILITY FEEDBACK</div>
+          <p class="card-p" style="font-size:12.5px;">Prometheus scrapes Pod metrics and feeds alerts &amp; autoscaling signals right back into Kubernetes HPA.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       SLIDE 9: WHY KUBERNETES AT DEPLOY & OPERATE? (MEMBER 3)
+       ================================================================= -->
+  <section class="slide" data-slide="9" data-member="3">
+    <div class="slide-inner">
+      <div class="slide-header reveal" style="--d:0">
+        <div class="header-meta">
+          <div class="eyebrow"><span class="eyebrow-num">03</span> DevOps Pipeline Integration</div>
+          <h2 class="slide-title">Why Kubernetes at <span class="accent">Deploy &amp; Operate</span>?</h2>
+        </div>
+        <p class="slide-subtitle">Four engineering guarantees that bridge Development and Operations cleanly.</p>
+      </div>
+
+      <div class="bento" style="grid-template-rows: repeat(2, minmax(0, 1fr));">
+        <!-- PILLAR 1 -->
+        <div class="col-6 card reveal" style="--d:1;justify-content:space-between;">
+          <div>
+            <div class="card-head">
+              <div class="card-title-row">
+                <div class="icon-box k8s">
+                  <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                </div>
+                <span class="card-h">01. Declarative IaC &amp; GitOps</span>
+              </div>
+              <span class="badge badge-k8s">Single Source of Truth</span>
+            </div>
+            <p class="card-p" style="margin-top:10px;">
+              Every deployment, service, and config lives as version-controlled YAML in Git. Code reviews audit infrastructure changes with zero manual server drift.
+            </p>
+          </div>
+          <div class="terminal"><span class="prompt">$</span>git push origin main <span class="cmt"># ArgoCD reconciles cluster</span></div>
+        </div>
+
+        <!-- PILLAR 2 -->
+        <div class="col-6 card reveal" style="--d:2;justify-content:space-between;">
+          <div>
+            <div class="card-head">
+              <div class="card-title-row">
+                <div class="icon-box ok">
+                  <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                </div>
+                <span class="card-h">02. Zero-Downtime Rolling Updates</span>
+              </div>
+              <span class="badge badge-ok">High Availability</span>
+            </div>
+            <p class="card-p" style="margin-top:10px;">
+              Replaces old pods incrementally using <span class="code-chip">maxSurge: 1</span> and <span class="code-chip">maxUnavailable: 0</span>. Traffic only shifts after the new pod passes its HTTP Readiness Probe (<span class="code-chip">/healthz</span>).
+            </p>
+          </div>
+          <div class="terminal">New Pod /healthz OK &rarr; Shift Traffic &rarr; Drain Old Pod</div>
+        </div>
+
+        <!-- PILLAR 3 -->
+        <div class="col-6 card reveal" style="--d:3;justify-content:space-between;">
+          <div>
+            <div class="card-head">
+              <div class="card-title-row">
+                <div class="icon-box">
+                  <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                </div>
+                <span class="card-h">03. Instant Automated Rollbacks</span>
+              </div>
+              <span class="badge">Low MTTR</span>
+            </div>
+            <p class="card-p" style="margin-top:10px;">
+              Kubernetes preserves ReplicaSet revision history automatically. If a bad release crashes or fails health checks, the rollout halts and reverts in seconds.
+            </p>
+          </div>
+          <div class="terminal"><span class="prompt">$</span>kubectl rollout undo deployment/k8s-pulse</div>
+        </div>
+
+        <!-- PILLAR 4 -->
+        <div class="col-6 card reveal" style="--d:4;justify-content:space-between;">
+          <div>
+            <div class="card-head">
+              <div class="card-title-row">
+                <div class="icon-box k8s">
+                  <svg viewBox="0 0 24 24"><rect x="2" y="3" width="8" height="7" rx="1"/><rect x="14" y="3" width="8" height="7" rx="1"/><rect x="8" y="14" width="8" height="7" rx="1"/><path d="M6 10v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-2"/></svg>
+                </div>
+                <span class="card-h">04. True Environment Parity</span>
+              </div>
+              <span class="badge badge-k8s">Minikube &rarr; Cloud</span>
+            </div>
+            <p class="card-p" style="margin-top:10px;">
+              Eliminates "works on my machine." The exact same Docker image, Service DNS, ConfigMap keys, and probes run across <strong>Minikube &rarr; Staging &rarr; Production</strong>.
+            </p>
+          </div>
+          <div class="terminal">Dev (Minikube) == Staging (K8s) == Prod (EKS / GKE / AKS)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       SLIDE 10: LIVE DEMO ARCHITECTURE — k8s-pulse (MEMBER 4)
+       ================================================================= -->
+  <section class="slide" data-slide="10" data-member="4">
+    <div class="slide-inner">
+      <div class="slide-header reveal" style="--d:0">
+        <div class="header-meta">
+          <div class="eyebrow"><span class="eyebrow-num">04</span> Practical Demonstration</div>
+          <h2 class="slide-title">Live Demo Architecture — <span class="accent mono">k8s-pulse</span></h2>
+        </div>
+        <p class="slide-subtitle">A visual zero-dependency microservice designed to prove load balancing, scaling, self-healing, and rollouts live.</p>
+      </div>
+
+      <div class="bento">
+        <!-- LEFT: Clean Light-Mode Demo Architecture SVG -->
+        <div class="col-7 diagram-box reveal" style="--d:1">
+          <svg viewBox="0 0 650 420" aria-label="k8s-pulse live demo architecture on Minikube">
+            <!-- Minikube Cluster Frame -->
+            <rect x="146" y="14" width="492" height="392" rx="14" fill="#FFFFFF" stroke="#326CE5" stroke-width="1.8"/>
+            <rect x="164" y="26" width="276" height="24" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+            <text x="302" y="42" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="10.5" font-weight="700">MINIKUBE CLUSTER (DEFAULT NAMESPACE)</text>
+
+            <!-- Browser Client -->
+            <rect x="12" y="156" width="108" height="92" rx="10" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.8"/>
+            <text x="66" y="189" text-anchor="middle" fill="#0F172A" font-size="13" font-weight="700">Browser</text>
+            <text x="66" y="209" text-anchor="middle" fill="#475569" font-size="10.5">Live Traffic UI</text>
+            <text x="66" y="230" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="10" font-weight="700">:30080</text>
+
+            <line x1="120" y1="202" x2="170" y2="202" stroke="#326CE5" stroke-width="2.2"/>
+
+            <!-- NodePort Service -->
+            <rect x="172" y="140" width="142" height="124" rx="11" fill="#EFF6FF" stroke="#326CE5" stroke-width="2"/>
+            <text x="243" y="168" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="12" font-weight="700">k8s-pulse-svc</text>
+            <rect x="190" y="179" width="106" height="22" rx="5" fill="#326CE5"/>
+            <text x="243" y="194" text-anchor="middle" fill="#FFFFFF" font-family="var(--font-mono)" font-size="10.5" font-weight="700">NodePort 30080</text>
+            <text x="243" y="222" text-anchor="middle" fill="#475569" font-family="var(--font-mono)" font-size="10">TargetPort: 8080</text>
+            <text x="243" y="242" text-anchor="middle" fill="#326CE5" font-size="10.5" font-weight="600">Round-Robin LB</text>
+
+            <!-- Routing Lines -->
+            <path d="M314,180 C348,180 356,112 390,112" fill="none" stroke="#326CE5" stroke-width="1.8"/>
+            <line x1="314" y1="202" x2="390" y2="202" stroke="#326CE5" stroke-width="1.8"/>
+            <path d="M314,224 C348,224 356,294 390,294" fill="none" stroke="#16A34A" stroke-width="1.8"/>
+
+            <!-- Deployment Boundary -->
+            <rect x="374" y="58" width="248" height="300" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <text x="390" y="78" fill="#0F172A" font-family="var(--font-mono)" font-size="10.5" font-weight="700">DEPLOYMENT: k8s-pulse (2 &rarr; 4)</text>
+
+            <!-- Pod 1 (v1.0 Blue) -->
+            <rect x="390" y="90" width="216" height="68" rx="9" fill="#FFFFFF" stroke="#326CE5" stroke-width="1.6"/>
+            <circle cx="406" cy="113" r="4.5" fill="#16A34A"/>
+            <text x="418" y="117" fill="#0F172A" font-family="var(--font-mono)" font-size="11" font-weight="700">k8s-pulse-7d9f-a1b2</text>
+            <rect x="556" y="101" width="40" height="18" rx="4" fill="#326CE5"/>
+            <text x="576" y="114" text-anchor="middle" fill="#FFFFFF" font-family="var(--font-mono)" font-size="9.5" font-weight="700">v1.0</text>
+            <text x="404" y="142" fill="#475569" font-family="var(--font-mono)" font-size="9.8">/healthz OK &bull; K8s Blue UI</text>
+
+            <!-- Pod 2 (v1.0 Blue) -->
+            <rect x="390" y="172" width="216" height="68" rx="9" fill="#FFFFFF" stroke="#326CE5" stroke-width="1.6"/>
+            <circle cx="406" cy="195" r="4.5" fill="#16A34A"/>
+            <text x="418" y="199" fill="#0F172A" font-family="var(--font-mono)" font-size="11" font-weight="700">k8s-pulse-7d9f-c3d4</text>
+            <rect x="556" y="183" width="40" height="18" rx="4" fill="#326CE5"/>
+            <text x="576" y="196" text-anchor="middle" fill="#FFFFFF" font-family="var(--font-mono)" font-size="9.5" font-weight="700">v1.0</text>
+            <text x="404" y="224" fill="#475569" font-family="var(--font-mono)" font-size="9.8">/healthz OK &bull; K8s Blue UI</text>
+
+            <!-- Pod 3 (v2.0 Emerald Rollout) -->
+            <rect x="390" y="256" width="216" height="68" rx="9" fill="#F0FDF4" stroke="#16A34A" stroke-width="1.8"/>
+            <circle cx="406" cy="279" r="4.5" fill="#16A34A"/>
+            <text x="418" y="283" fill="#0F172A" font-family="var(--font-mono)" font-size="11" font-weight="700">k8s-pulse-9c2a-e5f6</text>
+            <rect x="556" y="267" width="40" height="18" rx="4" fill="#16A34A"/>
+            <text x="576" y="280" text-anchor="middle" fill="#FFFFFF" font-family="var(--font-mono)" font-size="9.5" font-weight="700">v2.0</text>
+            <text x="404" y="308" fill="#16A34A" font-family="var(--font-mono)" font-size="9.8" font-weight="600">/healthz OK &bull; Emerald Rollout</text>
+
+            <!-- ConfigMap Injection -->
+            <rect x="172" y="302" width="172" height="84" rx="9" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+            <text x="258" y="324" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="11" font-weight="700">k8s-pulse-config</text>
+            <text x="258" y="341" text-anchor="middle" fill="#64748B" font-size="9.5">ConfigMap Env Vars</text>
+            <text x="258" y="360" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="9.5">APP_ENV=local-minikube</text>
+            <text x="258" y="375" text-anchor="middle" fill="#475569" font-family="var(--font-mono)" font-size="9.5">APP_MESSAGE="K8s Demo"</text>
+            <line x1="344" y1="344" x2="390" y2="314" stroke="#64748B" stroke-width="1.5" stroke-dasharray="4 3"/>
+          </svg>
+        </div>
+
+        <!-- RIGHT: 4 CRISP SPEC CARDS -->
+        <div class="col-5 v-stack reveal" style="--d:2">
+          <div class="card" style="flex:1;">
+            <div class="card-title-row">
+              <div class="icon-box k8s">
+                <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </div>
+              <span class="card-h">Visual Microservice UI</span>
+            </div>
+            <p class="card-p">Shows live <strong>Pod Hostname</strong>, <strong>IP</strong>, and version (<span style="color:#326CE5;font-weight:700;">v1.0 Blue</span> &rarr; <span style="color:#16A34A;font-weight:700;">v2.0 Emerald</span>) plus a live load-balancer request chart.</p>
+          </div>
+
+          <div class="card" style="flex:1;">
+            <div class="card-title-row">
+              <div class="icon-box">
+                <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              </div>
+              <span class="card-h">4 Clean YAML Manifests</span>
+            </div>
+            <p class="card-p"><span class="code-chip">configmap.yaml</span>, <span class="code-chip">deployment-v1.yaml</span>, <span class="code-chip">service.yaml</span> (NodePort 30080), and <span class="code-chip">deployment-v2.yaml</span>.</p>
+          </div>
+
+          <div class="card" style="flex:1;">
+            <div class="card-title-row">
+              <div class="icon-box ok">
+                <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              </div>
+              <span class="card-h">Production Health Probes</span>
+            </div>
+            <p class="card-p"><strong>Readiness &amp; Liveness</strong> probes hit <span class="code-chip">/healthz</span> to gate traffic during rollouts and auto-restart frozen pods.</p>
+          </div>
+
+          <div class="card" style="flex:1;">
+            <div class="card-title-row">
+              <div class="icon-box ink">
+                <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              </div>
+              <span class="card-h">4-Minute Live Demo Flow</span>
+            </div>
+            <p class="card-p">1. Verify Cluster &rarr; 2. Deploy v1.0 &rarr; 3. Scale to 4 &rarr; 4. Kill Pod (Self-Heal) &rarr; 5. Rollout v2.0 &amp; Undo.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       SLIDE 11: LIVE DEMO FLOW & INTERACTIVE SIMULATOR (MEMBER 4)
+       ================================================================= -->
+  <section class="slide" data-slide="11" data-member="4">
+    <div class="slide-inner">
+      <div class="slide-header reveal" style="--d:0">
+        <div class="header-meta">
+          <div class="eyebrow"><span class="eyebrow-num">04</span> Practical Demonstration</div>
+          <h2 class="slide-title">Live Demo Flow &amp; <span class="accent">Cluster Simulator</span></h2>
+        </div>
+        <p class="slide-subtitle">Five reproducible Minikube commands paired with an interactive cluster reconciliation visualizer.</p>
+      </div>
+
+      <div class="bento">
+        <!-- LEFT: 5 COMMAND STEPS -->
+        <div class="col-5 v-stack reveal" style="--d:1;justify-content:space-between;">
+          <div class="cmd-step">
+            <div class="cmd-num">1</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Verify Local Minikube Cluster</div>
+              <code class="cmd-code">$ minikube status &amp;&amp; kubectl get nodes</code>
+            </div>
+          </div>
+          <div class="cmd-step">
+            <div class="cmd-num">2</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Deploy ConfigMap, v1.0 &amp; NodePort Service</div>
+              <code class="cmd-code">$ kubectl apply -f demo/k8s/configmap.yaml -f demo/k8s/deployment-v1.yaml -f demo/k8s/service.yaml</code>
+            </div>
+          </div>
+          <div class="cmd-step">
+            <div class="cmd-num">3</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Scale Replicas Instantly (2 &rarr; 4)</div>
+              <code class="cmd-code">$ kubectl scale deployment k8s-pulse --replicas=4</code>
+            </div>
+          </div>
+          <div class="cmd-step">
+            <div class="cmd-num">4</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Simulate Failure &amp; Watch Self-Healing</div>
+              <code class="cmd-code">$ kubectl delete pod &lt;pod-name&gt;  # Recreated &lt;3s</code>
+            </div>
+          </div>
+          <div class="cmd-step">
+            <div class="cmd-num">5</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Zero-Downtime v2.0 Rollout &amp; Rollback</div>
+              <code class="cmd-code">$ kubectl apply -f demo/k8s/deployment-v2.yaml &amp;&amp; kubectl rollout undo deploy/k8s-pulse</code>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: INTERACTIVE LIGHT-MODE KUBERNETES SIMULATOR -->
+        <div class="col-7 sim-card reveal" style="--d:2">
+          <div class="sim-top">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="card-h">Interactive Minikube Simulator</span>
+              <span class="badge badge-k8s" id="simReplicaBadge">Ready: 3 / 3</span>
+            </div>
+            <span class="badge badge-k8s" id="simVerBadge">Active: v1.0</span>
+          </div>
+
+          <div class="sim-controls">
+            <button type="button" class="sim-btn" id="btnScaleUp">
+              <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Scale +1
+            </button>
+            <button type="button" class="sim-btn" id="btnScaleDown">
+              <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Scale -1
+            </button>
+            <button type="button" class="sim-btn danger" id="btnKillPod">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+              Kill Random Pod
+            </button>
+            <button type="button" class="sim-btn primary" id="btnRollout">
+              <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              Rollout v2.0
+            </button>
+          </div>
+
+          <div class="sim-svc-bar">
+            <span style="font-weight:600;color:#0F172A;">Service: <span class="mono" style="color:#326CE5;">k8s-pulse-svc</span> (NodePort <span class="mono">:30080</span>)</span>
+            <span class="mono" style="font-size:11.5px;color:#16A34A;font-weight:600;" id="simTrafficStat">LB Routing &rarr; 3 Healthy Pods</span>
+          </div>
+
+          <div class="sim-pods" id="simPodsGrid" aria-live="polite"></div>
+
+          <div class="sim-log" id="simLog" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       SLIDE 12: REAL-WORLD APPLICATIONS & PORTABILITY (MEMBER 5)
+       ================================================================= -->
+  <section class="slide" data-slide="12" data-member="5">
+    <div class="slide-inner">
+      <div class="slide-header reveal" style="--d:0">
+        <div class="header-meta">
+          <div class="eyebrow"><span class="eyebrow-num">05</span> Real-World Applications</div>
+          <h2 class="slide-title">Industry Adoption &amp; <span class="accent">Multi-Cloud Portability</span></h2>
+        </div>
+        <p class="slide-subtitle">Write standard Kubernetes manifests once; deploy seamlessly from a laptop to any cloud provider.</p>
+      </div>
+
+      <div class="bento">
+        <!-- LEFT: Clean Light-Mode Multi-Cloud Portability SVG -->
+        <div class="col-7 diagram-box reveal" style="--d:1">
+          <svg viewBox="0 0 650 390" aria-label="Multi-cloud Kubernetes portability from single YAML source">
+            <defs>
+              <marker id="arr-mc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#326CE5"/>
+              </marker>
+            </defs>
+
+            <!-- Standard Source Artifact -->
+            <rect x="200" y="22" width="250" height="84" rx="12" fill="#EFF6FF" stroke="#326CE5" stroke-width="2"/>
+            <text x="325" y="52" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="12" font-weight="700">STANDARD K8S ARTIFACTS</text>
+            <text x="325" y="74" text-anchor="middle" fill="#0F172A" font-size="12.5" font-weight="600">OCI Container + YAML / Helm Chart</text>
+            <text x="325" y="93" text-anchor="middle" fill="#475569" font-family="var(--font-mono)" font-size="10">Zero Cloud Vendor Lock-In</text>
+
+            <!-- Distribution Tree -->
+            <path d="M325,106 L325,152" fill="none" stroke="#326CE5" stroke-width="2"/>
+            <line x1="88" y1="152" x2="562" y2="152" stroke="#326CE5" stroke-width="2"/>
+            <line x1="88" y1="152" x2="88" y2="198" stroke="#326CE5" stroke-width="2" marker-end="url(#arr-mc)"/>
+            <line x1="246" y1="152" x2="246" y2="198" stroke="#326CE5" stroke-width="2" marker-end="url(#arr-mc)"/>
+            <line x1="404" y1="152" x2="404" y2="198" stroke="#326CE5" stroke-width="2" marker-end="url(#arr-mc)"/>
+            <line x1="562" y1="152" x2="562" y2="198" stroke="#326CE5" stroke-width="2" marker-end="url(#arr-mc)"/>
+
+            <!-- Target 1: Minikube -->
+            <rect x="20" y="204" width="136" height="114" rx="10" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.8"/>
+            <text x="88" y="236" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="12.5" font-weight="700">Minikube</text>
+            <text x="88" y="258" text-anchor="middle" fill="#475569" font-size="11">Local Laptop</text>
+            <rect x="38" y="276" width="100" height="24" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+            <text x="88" y="292" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="10">Dev &amp; Test</text>
+
+            <!-- Target 2: AWS EKS -->
+            <rect x="178" y="204" width="136" height="114" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+            <text x="246" y="236" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="12.5" font-weight="700">AWS EKS</text>
+            <text x="246" y="258" text-anchor="middle" fill="#475569" font-size="11">Amazon Cloud</text>
+            <rect x="196" y="276" width="100" height="24" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+            <text x="246" y="292" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="10" font-weight="600">Managed K8s</text>
+
+            <!-- Target 3: Google GKE -->
+            <rect x="336" y="204" width="136" height="114" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+            <text x="404" y="236" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="12.5" font-weight="700">Google GKE</text>
+            <text x="404" y="258" text-anchor="middle" fill="#475569" font-size="11">Google Cloud</text>
+            <rect x="354" y="276" width="100" height="24" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+            <text x="404" y="292" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="10" font-weight="600">Managed K8s</text>
+
+            <!-- Target 4: Azure AKS -->
+            <rect x="494" y="204" width="136" height="114" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+            <text x="562" y="236" text-anchor="middle" fill="#0F172A" font-family="var(--font-mono)" font-size="12.5" font-weight="700">Azure AKS</text>
+            <text x="562" y="258" text-anchor="middle" fill="#475569" font-size="11">Microsoft Cloud</text>
+            <rect x="512" y="276" width="100" height="24" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+            <text x="562" y="292" text-anchor="middle" fill="#326CE5" font-family="var(--font-mono)" font-size="10" font-weight="600">Managed K8s</text>
+
+            <!-- Bottom Parity Bar -->
+            <rect x="20" y="340" width="610" height="34" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>
+            <text x="325" y="361" text-anchor="middle" fill="#475569" font-family="var(--font-mono)" font-size="11" font-weight="600">CNCF Conformance guarantees identical API behavior across all environments</text>
+          </svg>
+        </div>
+
+        <!-- RIGHT: 3 PRODUCTION USE CASE CARDS -->
+        <div class="col-5 v-stack reveal" style="--d:2">
+          <div class="card" style="flex:1;">
+            <div class="card-head">
+              <div class="card-title-row">
+                <div class="icon-box k8s">
+                  <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                </div>
+                <span class="card-h">Microservices at Scale</span>
+              </div>
+              <span class="badge">Spotify &bull; Airbnb</span>
+            </div>
+            <p class="card-p">Organizations run hundreds of decoupled services independently — deploying thousands of times daily without cross-team downtime.</p>
+          </div>
+
+          <div class="card" style="flex:1;">
+            <div class="card-head">
+              <div class="card-title-row">
+                <div class="icon-box ok">
+                  <svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                </div>
+                <span class="card-h">Elastic Traffic Spikes</span>
+              </div>
+              <span class="badge badge-ok">HPA + Cluster Scale</span>
+            </div>
+            <p class="card-p">E-commerce and FinTech systems scale out automatically during Black Friday surges and scale back down overnight to cut cloud costs.</p>
+          </div>
+
+          <div class="card" style="flex:1;">
+            <div class="card-head">
+              <div class="card-title-row">
+                <div class="icon-box">
+                  <svg viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>
+                </div>
+                <span class="card-h">Ephemeral PR &amp; Local Parity</span>
+              </div>
+              <span class="badge">CI/CD + Minikube</span>
+            </div>
+            <p class="card-p">Teams spin up isolated Kubernetes namespaces per Pull Request for QA review while developers debug locally in Minikube.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       SLIDE 13: KEY ADVANTAGES (MEMBER 5)
+       ================================================================= -->
+  <section class="slide" data-slide="13" data-member="5">
+    <div class="slide-inner">
+      <div class="slide-header reveal" style="--d:0">
+        <div class="header-meta">
+          <div class="eyebrow"><span class="eyebrow-num">06</span> Advantages &amp; Limitations</div>
+          <h2 class="slide-title">Five Core <span class="accent">Advantages</span> of Kubernetes</h2>
+        </div>
+        <p class="slide-subtitle">Why Kubernetes became the de facto industry standard for cloud-native software delivery.</p>
+      </div>
+
+      <!-- Asymmetric Swiss Bento Grid: Top Row 3x4cols, Bottom Row 2x6cols -->
+      <div class="bento" style="grid-template-rows: repeat(2, minmax(0, 1fr));">
+        <div class="col-4 card card-accent reveal" style="--d:1">
+          <div class="card-head">
+            <div class="icon-box ok">
+              <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </div>
+            <span class="badge badge-ok">Resilience</span>
+          </div>
+          <h3 class="card-h">01. Automated Self-Healing</h3>
+          <p class="card-p">Continuously restarts crashed containers, replaces evicted pods, and reschedules workloads off failing nodes with zero human intervention.</p>
+        </div>
+
+        <div class="col-4 card card-accent reveal" style="--d:2">
+          <div class="card-head">
+            <div class="icon-box k8s">
+              <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            </div>
+            <span class="badge badge-k8s">Elasticity</span>
+          </div>
+          <h3 class="card-h">02. Horizontal Auto-Scaling</h3>
+          <p class="card-p">HorizontalPodAutoscaler (HPA) dynamically adjusts replica counts in real time based on CPU, memory, or custom request-rate metrics.</p>
+        </div>
+
+        <div class="col-4 card card-accent reveal" style="--d:3">
+          <div class="card-head">
+            <div class="icon-box k8s">
+              <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </div>
+            <span class="badge badge-k8s">Availability</span>
+          </div>
+          <h3 class="card-h">03. Zero-Downtime Releases</h3>
+          <p class="card-p">Native rolling updates with readiness gates and single-command rollbacks let teams ship multiple times per day safely.</p>
+        </div>
+
+        <div class="col-6 card reveal" style="--d:4">
+          <div class="card-head">
+            <div class="card-title-row">
+              <div class="icon-box">
+                <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              </div>
+              <h3 class="card-h">04. Declarative Infrastructure as Code</h3>
+            </div>
+            <span class="badge">GitOps Ready</span>
+          </div>
+          <p class="card-p">All networking, scaling, and runtime specs live in reproducible YAML files — reviewed in Pull Requests, audited in Git, and enforced continuously by controllers.</p>
+        </div>
+
+        <div class="col-6 card reveal" style="--d:5">
+          <div class="card-head">
+            <div class="card-title-row">
+              <div class="icon-box">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              </div>
+              <h3 class="card-h">05. Cloud-Agnostic Portability</h3>
+            </div>
+            <span class="badge">CNCF Standard</span>
+          </div>
+          <p class="card-p">Avoids proprietary cloud lock-in: the exact same manifests run across local Minikube, bare-metal data centers, AWS EKS, Google GKE, and Azure AKS.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       SLIDE 14: LIMITATIONS & CHALLENGES (MEMBER 5)
+       ================================================================= -->
+  <section class="slide" data-slide="14" data-member="5">
+    <div class="slide-inner">
+      <div class="slide-header reveal" style="--d:0">
+        <div class="header-meta">
+          <div class="eyebrow"><span class="eyebrow-num">06</span> Advantages &amp; Limitations</div>
+          <h2 class="slide-title">Limitations &amp; <span class="accent">Engineering Trade-offs</span></h2>
+        </div>
+        <p class="slide-subtitle">A balanced engineering view of where Kubernetes and Minikube add friction or do not fit.</p>
+      </div>
+
+      <div class="bento" style="grid-template-rows: 1fr auto;">
+        <!-- Kubernetes Challenges -->
+        <div class="col-6 card reveal" style="--d:1;border-top:3px solid var(--err);">
+          <div class="card-head">
+            <div class="card-title-row">
+              <div class="icon-box err">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              </div>
+              <span class="card-h">Kubernetes Challenges</span>
+            </div>
+            <span class="badge badge-err">Production Complexity</span>
+          </div>
+          <ul class="clean-list" style="margin-top:6px;">
+            <li><span class="bullet-dot err"></span><span><strong>Steep Learning Curve:</strong> Teams must master networking, RBAC security, Ingress, probes, and cluster upgrades.</span></li>
+            <li><span class="bullet-dot err"></span><span><strong>YAML &amp; Config Sprawl:</strong> Large systems produce hundreds of manifests (requiring Helm or Kustomize to manage).</span></li>
+            <li><span class="bullet-dot err"></span><span><strong>Stateful Workload Overhead:</strong> Running databases demands StatefulSets, PersistentVolumes, backups, and careful failover.</span></li>
+            <li><span class="bullet-dot err"></span><span><strong>Overkill for Small Apps:</strong> Control-plane cost and ops effort outweigh benefits for simple monoliths or static sites.</span></li>
+          </ul>
+        </div>
+
+        <!-- Minikube Limitations -->
+        <div class="col-6 card reveal" style="--d:2;border-top:3px solid var(--ink);">
+          <div class="card-head">
+            <div class="card-title-row">
+              <div class="icon-box ink">
+                <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/></svg>
+              </div>
+              <span class="card-h">Minikube Limitations</span>
+            </div>
+            <span class="badge">Local Dev Scope</span>
+          </div>
+          <ul class="clean-list" style="margin-top:6px;">
+            <li><span class="bullet-dot ink"></span><span><strong>Not Production-Grade:</strong> Defaults to a single node with no high availability or multi-zone fault tolerance.</span></li>
+            <li><span class="bullet-dot ink"></span><span><strong>Local Resource Footprint:</strong> Typically requires 2+ CPUs and 2–4 GB RAM on a developer laptop.</span></li>
+            <li><span class="bullet-dot ink"></span><span><strong>Networking Differences:</strong> Cloud <span class="code-chip">LoadBalancer</span> services require <span class="code-chip">minikube tunnel</span> or NodePort workarounds locally.</span></li>
+            <li><span class="bullet-dot ink"></span><span><strong>Limited Scale Testing:</strong> Cannot benchmark multi-node scheduling affinity or real cloud latency at scale.</span></li>
+          </ul>
+        </div>
+
+        <!-- Engineering Rule of Thumb -->
+        <div class="col-12 card card-subtle reveal" style="--d:3;flex-direction:row;align-items:center;justify-content:space-between;padding:12px 18px;">
+          <span style="font-size:13.5px;color:#0F172A;"><strong>Engineering Rule of Thumb:</strong> Use managed Kubernetes (EKS/GKE/AKS) for multi-service scaling workloads; for tiny single-container apps, PaaS or Docker Compose is simpler.</span>
+          <span class="badge">Right Tool for the Job</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       SLIDE 15: SUMMARY & 5-MINUTE DISCUSSION Q&A (MEMBER 5)
+       ================================================================= -->
+  <section class="slide" data-slide="15" data-member="5">
+    <div class="slide-inner">
+      <div class="slide-header reveal" style="--d:0">
+        <div class="header-meta">
+          <div class="eyebrow"><span class="eyebrow-num">07</span> Conclusion &amp; Discussion</div>
+          <h2 class="slide-title">Key Takeaways &amp; <span class="accent">Open Q&amp;A</span></h2>
+        </div>
+        <p class="slide-subtitle">Connecting Kubernetes &amp; Minikube back to the complete modern DevOps workflow.</p>
+      </div>
+
+      <div class="bento" style="grid-template-rows: 1fr auto;">
+        <div class="col-4 card card-accent reveal" style="--d:1">
+          <span class="mono" style="font-size:26px;font-weight:800;color:#326CE5;">01</span>
+          <h3 class="card-h">Orchestration Solves Scale</h3>
+          <p class="card-p">Kubernetes turns brittle manual container operations into an automated, declarative system with self-healing, scaling, and zero-downtime updates.</p>
+        </div>
+
+        <div class="col-4 card card-accent reveal" style="--d:2">
+          <span class="mono" style="font-size:26px;font-weight:800;color:#326CE5;">02</span>
+          <h3 class="card-h">Core DevOps Pipeline Anchor</h3>
+          <p class="card-p"><strong>Minikube</strong> enables shift-left validation in Code/Build/Test, while <strong>Kubernetes</strong> powers GitOps delivery and resilient operations in Deploy/Operate.</p>
+        </div>
+
+        <div class="col-4 card card-accent reveal" style="--d:3">
+          <span class="mono" style="font-size:26px;font-weight:800;color:#326CE5;">03</span>
+          <h3 class="card-h">Proven Live on Minikube</h3>
+          <p class="card-p">Our <span class="code-chip">k8s-pulse</span> demo verified live load balancing, horizontal scaling, sub-3s pod self-healing, and zero-downtime v2.0 rollout &amp; rollback.</p>
+        </div>
+
+        <div class="col-12 qa-banner reveal" style="--d:4">
+          <div>
+            <div class="mono" style="font-size:11px;font-weight:700;color:#93C5FD;letter-spacing:0.08em;text-transform:uppercase;">THANK YOU FOR LISTENING</div>
+            <h3>5-Minute Discussion &amp; Q&amp;A</h3>
+            <p>All 5 team members are ready to answer questions on Kubernetes architecture, DevOps CI/CD &amp; GitOps integration, our live <span class="mono" style="color:#93C5FD;">k8s-pulse</span> demo, or engineering trade-offs.</p>
+          </div>
+          <svg viewBox="0 0 120 120" width="84" height="84" aria-hidden="true" style="flex-shrink:0;">
+            <polygon points="60,8 100,28 110,72 82,107 38,107 10,72 20,28" fill="none" stroke="#326CE5" stroke-width="4" stroke-linejoin="round"/>
+            <circle cx="60" cy="60" r="24" fill="none" stroke="#93C5FD" stroke-width="3.5"/>
+            <circle cx="60" cy="60" r="7" fill="#326CE5"/>
+            <g stroke="#93C5FD" stroke-width="3.5" stroke-linecap="round">
+              <line x1="60" y1="22" x2="60" y2="53"/>
+              <line x1="89" y1="37" x2="66" y2="55"/>
+              <line x1="96" y1="68" x2="67" y2="62"/>
+              <line x1="76" y1="93" x2="63" y2="67"/>
+              <line x1="44" y1="93" x2="57" y2="67"/>
+              <line x1="24" y1="68" x2="53" y2="62"/>
+              <line x1="31" y1="37" x2="54" y2="55"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- =================================================================
+     FLOATING SWISS PRESENTER HUD
+     ================================================================= -->
+<nav class="hud" aria-label="Presentation controls">
+  <button type="button" class="hud-btn" id="btnPrev" title="Previous Slide (Left Arrow)" aria-label="Previous slide">
+    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+  </button>
+  <span class="hud-counter" id="hudCounter">01 / 15</span>
+  <button type="button" class="hud-btn" id="btnNext" title="Next Slide (Right Arrow / Space)" aria-label="Next slide">
+    <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+  </button>
+
+  <span class="hud-sep"></span>
+  <span class="hud-member" id="hudMemberBadge"><span id="hudMemberText">Member 1 • Intro &amp; Purpose (2.5m)</span></span>
+  <span class="hud-sep"></span>
+
+  <button type="button" class="hud-btn" id="btnNotes" title="Toggle Speaker Notes (N)">
+    <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+    <span>Notes</span>
+  </button>
+  <button type="button" class="hud-btn" id="btnTimer" title="Toggle 15:00 Timer (T)">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    <span>Timer</span>
+  </button>
+  <button type="button" class="hud-btn" id="btnOverview" title="Slide Overview Grid (O)">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    <span>Grid</span>
+  </button>
+  <button type="button" class="hud-btn" id="btnFull" title="Toggle Fullscreen (F)" aria-label="Fullscreen">
+    <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+  </button>
+</nav>
+
+<!-- SPEAKER NOTES DRAWER -->
+<aside class="notes-drawer" id="notesDrawer" aria-label="Speaker Notes">
+  <div class="notes-head">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="notes-title" id="notesTitle">Slide 01</span>
+      <span class="badge badge-k8s" id="notesTiming">0:00 – 0:30</span>
+    </div>
+    <button type="button" class="btn-outline" id="btnCloseNotes">Close (Esc)</button>
+  </div>
+  <div class="notes-body" id="notesBody"></div>
+</aside>
+
+<!-- 15:00 COUNTDOWN TIMER WIDGET -->
+<aside class="timer-widget" id="timerWidget" aria-label="Presentation Timer">
+  <div>
+    <div class="mono" style="font-size:10px;font-weight:700;color:#64748B;">15-MIN PACE</div>
+    <div class="timer-readout" id="timerReadout">15:00</div>
+  </div>
+  <button type="button" class="btn-outline" id="timerStartPause">Start</button>
+  <button type="button" class="btn-outline" id="timerReset">Reset</button>
+</aside>
+
+<!-- SLIDE OVERVIEW GRID MODAL -->
+<div class="overview-modal" id="overviewModal" role="dialog" aria-modal="true" aria-label="Slide Overview">
+  <div class="overview-head">
+    <div>
+      <div class="mono" style="font-size:11px;font-weight:700;color:#326CE5;">SLIDE OVERVIEW (15 SLIDES &bull; 15:00)</div>
+      <h2 style="font-size:22px;font-weight:700;color:#0F172A;">Jump to Any Slide</h2>
+    </div>
+    <button type="button" class="btn-outline" id="btnCloseOverview">Close (Esc)</button>
+  </div>
+  <div class="overview-grid" id="overviewGrid"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------------------------------------------------------------
+     1. METADATA & SPEAKER NOTES FOR ALL 15 SLIDES
+     --------------------------------------------------------------- */
+  const MEMBER_META = {
+    1: { label: 'Member 1 \u2022 Intro & Purpose (2.5m)' },
+    2: { label: 'Member 2 \u2022 Technical Architecture (3.0m)' },
+    3: { label: 'Member 3 \u2022 DevOps Pipeline (3.0m)' },
+    4: { label: 'Member 4 \u2022 Live Minikube Demo (4.0m)' },
+    5: { label: 'Member 5 \u2022 Real-World & Trade-offs (2.5m)' }
+  };
+
+  const SLIDE_META = [
+    {
+      num: 1, member: 1, title: 'Kubernetes (Minikube) — Title', timing: '0:00 – 0:30 (30s)',
+      points: [
+        'Welcome the class and instructor to our presentation on Kubernetes and Minikube in modern DevOps.',
+        'Briefly introduce our 5-member team and roadmap: Problem -> Architecture -> CI/CD Pipeline -> Live Minikube Demo -> Real-World Trade-offs.'
+      ],
+      cue: 'Transition: "Let\'s start with why containers alone aren\'t enough once applications grow."'
+    },
+    {
+      num: 2, member: 1, title: 'The Problem — Containers at Scale', timing: '0:30 – 1:30 (1m)',
+      points: [
+        'Docker solves packaging, but running dozens of microservices manually creates 5 major pain points.',
+        'Point to the top diagram: a single host crashes, returns 502 errors, and requires manual SSH restarts.',
+        'Point to the bottom diagram: Kubernetes adds automated load balancing, self-healing, and scaling.'
+      ],
+      cue: 'Transition: "This exact operational gap is why Kubernetes and Minikube were created."'
+    },
+    {
+      num: 3, member: 1, title: 'Introducing Kubernetes & Minikube', timing: '1:30 – 2:30 (1m)',
+      points: [
+        'Define Kubernetes: open-source production container orchestrator originally born at Google and now CNCF flagship.',
+        'Define Minikube: a lightweight, fully compliant single-node K8s cluster running right on your laptop.',
+        'Highlight the bottom bridge: identical YAML manifests and kubectl commands flow cleanly from Minikube to cloud clusters.'
+      ],
+      cue: 'Handoff to Member 2: "Now Member 2 will look under the hood at how Kubernetes and Minikube actually work."'
+    },
+    {
+      num: 4, member: 2, title: 'Kubernetes Architecture (Interactive)', timing: '2:30 – 3:40 (1m 10s)',
+      points: [
+        'CLICK kube-apiserver and etcd on the diagram to spotlight the Control Plane brain!',
+        'Explain Control Plane: kube-apiserver (central REST gateway), etcd (cluster state store), kube-scheduler (places pods), controller-manager (reconciles state).',
+        'CLICK kubelet on Worker Node 1 to show how Worker Nodes run containers via containerd and route traffic via kube-proxy.'
+      ],
+      cue: 'Tip: Click "Reset View" before advancing so the diagram resets cleanly.'
+    },
+    {
+      num: 5, member: 2, title: 'Core Objects & Reconciliation Loop', timing: '3:40 – 4:40 (1m)',
+      points: [
+        'Explain the Declarative Model: you declare Desired State in YAML (e.g., replicas: 2), and Kubernetes continuously watches and reconciles Actual State.',
+        'Walk through the right-hand hierarchy: Deployment manages ReplicaSet, ReplicaSet maintains Pods, Service gives stable load-balanced networking, and ConfigMap injects settings.'
+      ],
+      cue: 'Transition: "So how do we run this entire architecture locally on a laptop? Enter Minikube."'
+    },
+    {
+      num: 6, member: 2, title: 'How Minikube Works Locally', timing: '4:40 – 5:30 (50s)',
+      points: [
+        'Point to the diagram: Minikube merges Control Plane + Worker components into a single Docker container or lightweight VM on your laptop.',
+        'Emphasize zero cloud cost, 100% kubectl compatibility, and one-command addons (Dashboard, Ingress, Metrics Server).'
+      ],
+      cue: 'Handoff to Member 3: "Now let\'s see where Kubernetes and Minikube power a real DevOps CI/CD pipeline."'
+    },
+    {
+      num: 7, member: 3, title: 'DevOps Lifecycle Fit', timing: '5:30 – 6:20 (50s)',
+      points: [
+        'Walk across the 8-stage DevOps lifecycle.',
+        'Highlight Stages 02–04 (Code / Build / Test): Minikube enables Shift-Left testing so manifest & probe errors are caught before git push.',
+        'Highlight Stages 06–07 (Deploy / Operate): Kubernetes automates zero-downtime deployment, scaling, and healing.'
+      ],
+      cue: 'Transition: "Let\'s zoom into the exact CI/CD tools and how they hand off artifacts end-to-end."'
+    },
+    {
+      num: 8, member: 3, title: 'End-to-End CI/CD Tool Interactions', timing: '6:20 – 7:40 (1m 20s)',
+      points: [
+        'Trace the flow left-to-right: Git commit -> GitHub Actions/Jenkins builds & tests Docker image -> pushes immutable tag to Docker Hub/GHCR.',
+        'Spotlight Stage 4 (Hero Box): Helm / ArgoCD applies YAML to Kubernetes, which pulls the image and executes a rolling update.',
+        'Spotlight the bottom Shift-Left Minikube Loop and Stage 5 Prometheus/Grafana closing the feedback loop.'
+      ],
+      cue: 'Transition: "Why is Kubernetes specifically chosen at the Deploy & Operate stages?"'
+    },
+    {
+      num: 9, member: 3, title: 'Why K8s at Deploy & Operate?', timing: '7:40 – 8:30 (50s)',
+      points: [
+        'Hit the 4 engineering guarantees crisply: 1) Declarative GitOps (zero drift), 2) Zero-Downtime Rolling Updates via /healthz Readiness Probes, 3) Instant Rollbacks (low MTTR), 4) True Dev-to-Prod Environment Parity.'
+      ],
+      cue: 'Handoff to Member 4: "Enough theory — let\'s prove all of this live on Minikube with our k8s-pulse app!"'
+    },
+    {
+      num: 10, member: 4, title: 'Live Demo Scenario — k8s-pulse', timing: '8:30 – 9:20 (50s)',
+      points: [
+        'Introduce k8s-pulse: our custom microservice showing live Pod Hostname, IP, and version color (v1.0 Blue -> v2.0 Emerald).',
+        'Point out NodePort 30080 Service load balancing across replicas, ConfigMap injection, and /healthz Readiness + Liveness probes.'
+      ],
+      cue: 'Transition: "Here is our 5-step command flow — let\'s switch to our live terminal (or interactive simulator!)."'
+    },
+    {
+      num: 11, member: 4, title: 'Live Demo Flow & Interactive Simulator', timing: '9:20 – 12:30 (3m 10s)',
+      points: [
+        'Walk through the 5 commands on the left, then switch to your live Minikube terminal & browser to execute them.',
+        'BONUS / BACKUP: Click [+ Scale +1], [Kill Random Pod] (watch crash -> auto-heal!), and [Rollout v2.0] right inside the slide to visually demonstrate reconciliation!'
+      ],
+      cue: 'Handoff to Member 5: "We just saw self-healing and zero-downtime rollouts in action. Member 5 will wrap up with real-world impact and trade-offs."'
+    },
+    {
+      num: 12, member: 5, title: 'Real-World Applications & Portability', timing: '12:30 – 13:20 (50s)',
+      points: [
+        'Cite concrete production scenarios: hyperscale microservices (Spotify/Airbnb), Black Friday flash-sale HPA auto-scaling, and ephemeral PR preview environments.',
+        'Point to the diagram: the exact same YAML manifests deploy to Minikube, AWS EKS, Google GKE, and Azure AKS with zero vendor lock-in.'
+      ],
+      cue: 'Transition: "Let\'s summarize the five core advantages driving this adoption."'
+    },
+    {
+      num: 13, member: 5, title: 'Key Advantages of Kubernetes', timing: '13:20 – 14:00 (40s)',
+      points: [
+        'Recap the 5 advantages crisply: Self-Healing, Horizontal Auto-Scaling, Zero-Downtime Releases, Declarative IaC, and Cloud-Agnostic Portability.'
+      ],
+      cue: 'Transition: "To be balanced software engineers, we also need to examine the trade-offs and limitations."'
+    },
+    {
+      num: 14, member: 5, title: 'Limitations & Engineering Trade-offs', timing: '14:00 – 14:40 (40s)',
+      points: [
+        'Left column (Kubernetes): steep learning curve, YAML sprawl, stateful DB complexity, and overkill for small monoliths.',
+        'Right column (Minikube): single-node only, not production-grade, 2–4 GB laptop RAM overhead, and NodePort vs cloud LB differences.'
+      ],
+      cue: 'Transition: "Let\'s wrap up with our three core takeaways and open the floor for Q&A."'
+    },
+    {
+      num: 15, member: 5, title: 'Summary & 5-Minute Discussion (Q&A)', timing: '14:40 – 15:00 (20s)',
+      points: [
+        'Deliver the 3 crisp takeaways linking Kubernetes and Minikube back to the DevOps lifecycle.',
+        'Thank the audience and invite questions for the 5-minute discussion!'
+      ],
+      cue: 'Done! Check timer — target ~15:00 total.'
+    }
+  ];
+
+  /* ---------------------------------------------------------------
+     2. SLIDE NAVIGATION ENGINE
+     --------------------------------------------------------------- */
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const totalSlides = slides.length;
+  let currentIdx = 0;
+
+  const progressFill = document.getElementById('progressFill');
+  const hudCounter = document.getElementById('hudCounter');
+  const hudMemberText = document.getElementById('hudMemberText');
+  const notesTitle = document.getElementById('notesTitle');
+  const notesTiming = document.getElementById('notesTiming');
+  const notesBody = document.getElementById('notesBody');
+
+  function pad2(n) { return n < 10 ? '0' + n : String(n); }
+
+  function updateNotes() {
+    const meta = SLIDE_META[currentIdx];
+    notesTitle.textContent = `Slide ${pad2(meta.num)} \u2022 ${meta.title}`;
+    notesTiming.textContent = meta.timing;
+    const ul = meta.points.map(p => `<li>${p}</li>`).join('');
+    notesBody.innerHTML = `<ul>${ul}</ul><div class="notes-cue">${meta.cue}</div>`;
+  }
+
+  function updateHUD() {
+    const meta = SLIDE_META[currentIdx];
+    const m = MEMBER_META[meta.member];
+    hudCounter.textContent = `${pad2(currentIdx + 1)} / ${pad2(totalSlides)}`;
+    progressFill.style.width = `${((currentIdx + 1) / totalSlides) * 100}%`;
+    hudMemberText.textContent = m.label;
+    updateNotes();
+    highlightOverviewCurrent();
+  }
+
+  function goToSlide(newIdx) {
+    if (newIdx < 0 || newIdx >= totalSlides || newIdx === currentIdx) return;
+    const goingForward = newIdx > currentIdx;
+    const prevSlide = slides[currentIdx];
+    const nextSlide = slides[newIdx];
+
+    prevSlide.classList.remove('active');
+    prevSlide.classList.toggle('prev-out', goingForward);
+
+    nextSlide.classList.remove('prev-out');
+    if (!goingForward) {
+      nextSlide.classList.add('prev-out');
+      void nextSlide.offsetWidth;
+      nextSlide.classList.remove('prev-out');
+    }
+    nextSlide.classList.add('active');
+
+    currentIdx = newIdx;
+    updateHUD();
+  }
+
+  function nextSlide() { goToSlide(currentIdx + 1); }
+  function prevSlide() { goToSlide(currentIdx - 1); }
+
+  document.getElementById('btnNext').addEventListener('click', nextSlide);
+  document.getElementById('btnPrev').addEventListener('click', prevSlide);
+
+  /* ---------------------------------------------------------------
+     3. SPEAKER NOTES, TIMER, OVERVIEW GRID & FULLSCREEN
+     --------------------------------------------------------------- */
+  const notesDrawer = document.getElementById('notesDrawer');
+  const btnNotes = document.getElementById('btnNotes');
+  function toggleNotes(force) {
+    const open = typeof force === 'boolean' ? force : !notesDrawer.classList.contains('open');
+    notesDrawer.classList.toggle('open', open);
+    btnNotes.classList.toggle('active', open);
+  }
+  btnNotes.addEventListener('click', () => toggleNotes());
+  document.getElementById('btnCloseNotes').addEventListener('click', () => toggleNotes(false));
+
+  // 15:00 Countdown Timer
+  const timerWidget = document.getElementById('timerWidget');
+  const btnTimer = document.getElementById('btnTimer');
+  const timerReadout = document.getElementById('timerReadout');
+  const timerStartPause = document.getElementById('timerStartPause');
+  const timerReset = document.getElementById('timerReset');
+
+  const TOTAL_TALK_SECONDS = 15 * 60;
+  let remainingSec = TOTAL_TALK_SECONDS;
+  let timerInterval = null;
+
+  function renderTimer() {
+    const neg = remainingSec < 0;
+    const abs = Math.abs(remainingSec);
+    const m = Math.floor(abs / 60);
+    const s = abs % 60;
+    timerReadout.textContent = (neg ? '-' : '') + pad2(m) + ':' + pad2(s);
+    const elapsed = TOTAL_TALK_SECONDS - remainingSec;
+    timerWidget.classList.toggle('warn', elapsed >= 13 * 60 && remainingSec > 0);
+    timerWidget.classList.toggle('over', remainingSec <= 0);
+  }
+
+  function toggleTimerWidget(force) {
+    const open = typeof force === 'boolean' ? force : !timerWidget.classList.contains('open');
+    timerWidget.classList.toggle('open', open);
+    btnTimer.classList.toggle('active', open);
+  }
+
+  btnTimer.addEventListener('click', () => toggleTimerWidget());
+  timerStartPause.addEventListener('click', () => {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerStartPause.textContent = 'Resume';
+    } else {
+      timerInterval = setInterval(() => {
+        remainingSec -= 1;
+        renderTimer();
+      }, 1000);
+      timerStartPause.textContent = 'Pause';
+    }
+  });
+  timerReset.addEventListener('click', () => {
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    remainingSec = TOTAL_TALK_SECONDS;
+    timerStartPause.textContent = 'Start';
+    renderTimer();
+  });
+
+  // Overview Grid Modal
+  const overviewModal = document.getElementById('overviewModal');
+  const overviewGrid = document.getElementById('overviewGrid');
+  const btnOverview = document.getElementById('btnOverview');
+
+  function buildOverviewGrid() {
+    overviewGrid.innerHTML = SLIDE_META.map((s, idx) => `
+      <div class="ov-card" data-jump="${idx}" tabindex="0">
+        <div class="ov-top">
+          <span>SLIDE ${pad2(s.num)}</span>
+          <span>M${s.member}</span>
+        </div>
+        <div class="ov-title">${s.title}</div>
+        <div class="ov-sub">${s.timing}</div>
+      </div>
+    `).join('');
+    overviewGrid.querySelectorAll('.ov-card').forEach(card => {
+      const jump = () => { goToSlide(Number(card.dataset.jump)); toggleOverview(false); };
+      card.addEventListener('click', jump);
+      card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jump(); } });
+    });
+  }
+
+  function highlightOverviewCurrent() {
+    overviewGrid.querySelectorAll('.ov-card').forEach((card, idx) => {
+      card.classList.toggle('current', idx === currentIdx);
+    });
+  }
+
+  function toggleOverview(force) {
+    const open = typeof force === 'boolean' ? force : !overviewModal.classList.contains('open');
+    overviewModal.classList.toggle('open', open);
+    btnOverview.classList.toggle('active', open);
+  }
+  btnOverview.addEventListener('click', () => toggleOverview());
+  document.getElementById('btnCloseOverview').addEventListener('click', () => toggleOverview(false));
+
+  // Fullscreen Toggle
+  const btnFull = document.getElementById('btnFull');
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen && document.exitFullscreen().catch(() => {});
+    }
+  }
+  btnFull.addEventListener('click', toggleFullscreen);
+
+  // Global Keyboard Shortcuts
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    const isInteractiveBtn = tag === 'button' || tag === 'input' || tag === 'textarea';
+
+    if (e.key === 'Escape') {
+      toggleOverview(false);
+      toggleNotes(false);
+      return;
+    }
+    if (overviewModal.classList.contains('open')) {
+      if (e.key.toLowerCase() === 'o') toggleOverview(false);
+      return;
+    }
+
+    switch (e.key) {
+      case 'ArrowRight':
+      case 'PageDown':
+        e.preventDefault();
+        nextSlide();
+        break;
+      case ' ':
+        if (!isInteractiveBtn) {
+          e.preventDefault();
+          nextSlide();
+        }
+        break;
+      case 'ArrowLeft':
+      case 'PageUp':
+        e.preventDefault();
+        prevSlide();
+        break;
+      case 'Home':
+        e.preventDefault();
+        goToSlide(0);
+        break;
+      case 'End':
+        e.preventDefault();
+        goToSlide(totalSlides - 1);
+        break;
+      case 'n':
+      case 'N':
+        toggleNotes();
+        break;
+      case 't':
+      case 'T':
+        toggleTimerWidget();
+        break;
+      case 'o':
+      case 'O':
+        toggleOverview();
+        break;
+      case 'f':
+      case 'F':
+        toggleFullscreen();
+        break;
+    }
+  });
+
+  /* ---------------------------------------------------------------
+     4. SLIDE 4 INTERACTIVE KUBERNETES ARCHITECTURE DIAGRAM
+     --------------------------------------------------------------- */
+  const ARCH_INFO = {
+    kubectl: {
+      tag: 'CLI / Automation',
+      desc: '<strong>kubectl / CI-CD:</strong> Sends declarative YAML specs and operational commands over HTTPS to <span class="code-chip">kube-apiserver</span>.',
+      edges: ['e-kubectl-api']
+    },
+    apiserver: {
+      tag: 'Control Plane Hub',
+      desc: '<strong>kube-apiserver:</strong> Central REST gateway — authenticates requests, validates YAML, persists to <span class="code-chip">etcd</span>, and coordinates all nodes.',
+      edges: ['e-kubectl-api', 'e-api-etcd', 'e-api-sched', 'e-api-ctrl', 'e-api-klet1', 'e-api-proxy1', 'e-api-klet2', 'e-api-proxy2']
+    },
+    etcd: {
+      tag: 'Control Plane Store',
+      desc: '<strong>etcd:</strong> Distributed, strongly consistent key-value database storing all cluster configuration and desired state.',
+      edges: ['e-api-etcd']
+    },
+    scheduler: {
+      tag: 'Control Plane Brain',
+      desc: '<strong>kube-scheduler:</strong> Watches unassigned Pods and selects the optimal Worker Node based on CPU, RAM, and constraints.',
+      edges: ['e-api-sched']
+    },
+    controller: {
+      tag: 'Reconciliation Loops',
+      desc: '<strong>kube-controller-manager:</strong> Runs continuous control loops (Deployment, ReplicaSet, Node) to self-heal crashes and maintain replica counts.',
+      edges: ['e-api-ctrl']
+    },
+    kubelet: {
+      tag: 'Worker Node Agent',
+      desc: '<strong>kubelet:</strong> Runs on every Worker Node; enforces Pod specs from API Server, runs <span class="code-chip">/healthz</span> probes, and reports status.',
+      edges: ['e-api-klet1', 'e-api-klet2', 'e-klet-rt1', 'e-klet-rt2']
+    },
+    proxy: {
+      tag: 'Worker Networking',
+      desc: '<strong>kube-proxy:</strong> Maintains iptables/IPVS network rules on each node so Kubernetes Services load-balance traffic across Pods.',
+      edges: ['e-api-proxy1', 'e-api-proxy2']
+    },
+    runtime: {
+      tag: 'Container Runtime',
+      desc: '<strong>containerd / CRI-O:</strong> Pulls OCI container images from registries and runs isolated container processes on the node.',
+      edges: ['e-klet-rt1', 'e-klet-rt2', 'e-rt-pod1', 'e-rt-pod2']
+    },
+    pods: {
+      tag: 'Application Workload',
+      desc: '<strong>Pods:</strong> Smallest deployable Kubernetes units hosting your microservice containers with shared network IP and volumes.',
+      edges: ['e-rt-pod1', 'e-rt-pod2']
+    }
+  };
+
+  const archNodes = Array.from(document.querySelectorAll('#archSvg .arch-node'));
+  const archEdges = Array.from(document.querySelectorAll('#archSvg .arch-edge'));
+  const archTag = document.getElementById('archTag');
+  const archDesc = document.getElementById('archDesc');
+  const archResetBtn = document.getElementById('archResetBtn');
+  let activeArchComp = null;
+
+  function resetArchView() {
+    activeArchComp = null;
+    archNodes.forEach(n => n.classList.remove('focused', 'dimmed'));
+    archEdges.forEach(e => e.classList.remove('edge-highlight', 'dimmed'));
+    archTag.textContent = 'Interactive Diagram';
+    archDesc.innerHTML = '<strong>Click any component</strong> (<span class="code-chip">kube-apiserver</span>, <span class="code-chip">etcd</span>, <span class="code-chip">kube-scheduler</span>, <span class="code-chip">kubelet</span>) to highlight its connections and inspect its role.';
+  }
+
+  function focusArchComp(comp) {
+    if (activeArchComp === comp) { resetArchView(); return; }
+    const info = ARCH_INFO[comp];
+    if (!info) return;
+    activeArchComp = comp;
+
+    archNodes.forEach(n => {
+      const match = n.dataset.comp === comp;
+      n.classList.toggle('focused', match);
+      n.classList.toggle('dimmed', !match);
+    });
+    archEdges.forEach(e => {
+      const match = info.edges.includes(e.id);
+      e.classList.toggle('edge-highlight', match);
+      e.classList.toggle('dimmed', !match);
+    });
+    archTag.textContent = info.tag;
+    archDesc.innerHTML = info.desc;
+  }
+
+  archNodes.forEach(node => {
+    node.addEventListener('click', () => focusArchComp(node.dataset.comp));
+    node.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); focusArchComp(node.dataset.comp); }
+    });
+  });
+  archResetBtn.addEventListener('click', resetArchView);
+
+  /* ---------------------------------------------------------------
+     5. SLIDE 11 INTERACTIVE MINI-KUBERNETES CLUSTER SIMULATOR
+     --------------------------------------------------------------- */
+  const simPodsGrid = document.getElementById('simPodsGrid');
+  const simLog = document.getElementById('simLog');
+  const simReplicaBadge = document.getElementById('simReplicaBadge');
+  const simVerBadge = document.getElementById('simVerBadge');
+  const simTrafficStat = document.getElementById('simTrafficStat');
+  const btnScaleUp = document.getElementById('btnScaleUp');
+  const btnScaleDown = document.getElementById('btnScaleDown');
+  const btnKillPod = document.getElementById('btnKillPod');
+  const btnRollout = document.getElementById('btnRollout');
+
+  const ICON_ROLLOUT = '<svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
+  const ICON_UNDO = '<svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
+
+  const simState = {
+    desired: 3,
+    version: 'v1.0',
+    rolling: false,
+    pods: [],
+    logs: []
+  };
+
+  function randHash(len) {
+    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    let out = '';
+    for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+
+  function nowStamp() {
+    const d = new Date();
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+  }
+
+  function pushSimLog(msg, cls) {
+    simState.logs.push({ time: nowStamp(), msg, cls: cls || 'info' });
+    if (simState.logs.length > 4) simState.logs.shift();
+    simLog.innerHTML = simState.logs.map(l =>
+      `<div class="log-line ${l.cls}"><span class="lt">[${l.time}]</span>${l.msg}</div>`
+    ).join('');
+  }
+
+  function makePod(version, status) {
+    const rsHash = version === 'v2.0' ? '9c2a' : '7d9f';
+    return {
+      id: randHash(8),
+      name: `k8s-pulse-${rsHash}-${randHash(4)}`,
+      version,
+      status: status || 'Running',
+      cpu: 18 + Math.floor(Math.random() * 34)
+    };
+  }
+
+  function renderSim() {
+    const runningCount = simState.pods.filter(p => p.status === 'Running').length;
+    simReplicaBadge.textContent = `Ready: ${runningCount} / ${simState.desired}`;
+    simVerBadge.textContent = `Active: ${simState.version}`;
+    simVerBadge.className = simState.version === 'v2.0' ? 'badge badge-ok' : 'badge badge-k8s';
+    simTrafficStat.textContent = `LB Routing \u2192 ${runningCount} Healthy Pod${runningCount === 1 ? '' : 's'}`;
+
+    btnScaleUp.disabled = simState.rolling || simState.desired >= 6;
+    btnScaleDown.disabled = simState.rolling || simState.desired <= 1;
+    btnKillPod.disabled = simState.rolling || runningCount === 0;
+    btnRollout.disabled = simState.rolling;
+    btnRollout.innerHTML = simState.version === 'v1.0'
+      ? `${ICON_ROLLOUT} Rollout v2.0`
+      : `${ICON_UNDO} Rollback v1.0`;
+
+    simPodsGrid.innerHTML = simState.pods.map(p => {
+      const vClass = p.version === 'v2.0' ? 'v2' : '';
+      const sClass = p.status === 'ContainerCreating' ? 'creating' : (p.status === 'Terminating' ? 'terminating' : '');
+      return `
+        <div class="sim-pod ${vClass} ${sClass}">
+          <div class="sim-pod-top">
+            <span class="sim-pod-name" title="${p.name}">${p.name}</span>
+            <span class="sim-ver">${p.version}</span>
+          </div>
+          <div class="sim-pod-status">
+            <span class="status-dot"></span>
+            <span>${p.status}</span>
+          </div>
+          <div class="sim-pod-bar"><span style="width:${p.status === 'Running' ? p.cpu : 12}%"></span></div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function initSim() {
+    simState.pods = [makePod('v1.0'), makePod('v1.0'), makePod('v1.0')];
+    pushSimLog('deployment/k8s-pulse created (replicas=3, image=k8s-pulse:v1.0)', 'ok');
+    pushSimLog('service/k8s-pulse-svc exposed on NodePort :30080', 'info');
+    renderSim();
+  }
+
+  btnScaleUp.addEventListener('click', () => {
+    if (simState.desired >= 6 || simState.rolling) return;
+    simState.desired += 1;
+    const p = makePod(simState.version, 'ContainerCreating');
+    simState.pods.push(p);
+    pushSimLog(`Scaled up deployment/k8s-pulse to ${simState.desired} replicas`, 'info');
+    renderSim();
+    setTimeout(() => {
+      p.status = 'Running';
+      pushSimLog(`Pod ${p.name} passed /healthz readiness probe (Running)`, 'ok');
+      renderSim();
+    }, 550);
+  });
+
+  btnScaleDown.addEventListener('click', () => {
+    if (simState.desired <= 1 || simState.rolling) return;
+    simState.desired -= 1;
+    const target = [...simState.pods].reverse().find(p => p.status === 'Running');
+    if (!target) return;
+    target.status = 'Terminating';
+    pushSimLog(`Scaled down deployment/k8s-pulse to ${simState.desired} — terminating ${target.name}`, 'warn');
+    renderSim();
+    setTimeout(() => {
+      simState.pods = simState.pods.filter(p => p.id !== target.id);
+      renderSim();
+    }, 480);
+  });
+
+  btnKillPod.addEventListener('click', () => {
+    if (simState.rolling) return;
+    const candidates = simState.pods.filter(p => p.status === 'Running');
+    if (candidates.length === 0) return;
+    const victim = candidates[Math.floor(Math.random() * candidates.length)];
+    victim.status = 'Terminating';
+    pushSimLog(`CRASH: Pod ${victim.name} killed! (Actual < Desired ${simState.desired})`, 'err');
+    renderSim();
+
+    setTimeout(() => {
+      simState.pods = simState.pods.filter(p => p.id !== victim.id);
+      const replacement = makePod(simState.version, 'ContainerCreating');
+      simState.pods.push(replacement);
+      pushSimLog(`ReplicaSet self-healing: creating replacement ${replacement.name}`, 'warn');
+      renderSim();
+
+      setTimeout(() => {
+        replacement.status = 'Running';
+        pushSimLog(`Self-Healed! ${replacement.name} is Running & serving traffic`, 'ok');
+        renderSim();
+      }, 600);
+    }, 520);
+  });
+
+  btnRollout.addEventListener('click', () => {
+    if (simState.rolling) return;
+    const nextVer = simState.version === 'v1.0' ? 'v2.0' : 'v1.0';
+    const actionLabel = nextVer === 'v2.0' ? 'RollingUpdate -> v2.0' : 'Rollout Undo -> v1.0';
+    simState.rolling = true;
+    simState.version = nextVer;
+    pushSimLog(`Starting ${actionLabel} (maxSurge=1, 0% downtime)...`, 'info');
+    renderSim();
+
+    const oldPods = simState.pods.filter(p => p.version !== nextVer);
+    let step = 0;
+
+    function replaceNext() {
+      if (step >= oldPods.length) {
+        simState.rolling = false;
+        pushSimLog(`${actionLabel} complete! All ${simState.desired} pods running ${nextVer}`, 'ok');
+        renderSim();
+        return;
+      }
+      const oldPod = oldPods[step];
+      const newPod = makePod(nextVer, 'ContainerCreating');
+      simState.pods.push(newPod);
+      renderSim();
+
+      setTimeout(() => {
+        newPod.status = 'Running';
+        oldPod.status = 'Terminating';
+        pushSimLog(`${newPod.name} Ready (${nextVer}) -> terminating old ${oldPod.name}`, 'ok');
+        renderSim();
+
+        setTimeout(() => {
+          simState.pods = simState.pods.filter(p => p.id !== oldPod.id);
+          renderSim();
+          step += 1;
+          setTimeout(replaceNext, 220);
+        }, 440);
+      }, 480);
+    }
+
+    replaceNext();
+  });
+
+  /* ---------------------------------------------------------------
+     6. BOOTSTRAP
+     --------------------------------------------------------------- */
+  buildOverviewGrid();
+  updateHUD();
+  renderTimer();
+  initSim();
+})();
+</script>
+</body>
+</html>

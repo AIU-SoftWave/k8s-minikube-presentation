@@ -1,0 +1,11 @@
+# ConfigMap decouples configuration from container images.
+# Values here are injected as environment variables into every k8s-pulse Pod.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k8s-pulse-config
+  labels:
+    app: k8s-pulse
+data:
+  APP_MESSAGE: "Hello from Kubernetes (Minikube) — ConfigMap Injected!"
+  APP_ENV: "local-minikube"
